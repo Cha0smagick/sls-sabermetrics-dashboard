@@ -1105,6 +1105,11 @@ function boot() {
   buildLandingLists();
   setupKeyDialog();
 
+  // Enlace directo que sobrevive cuando el cliente pierde el fragmento.
+  const params = new URLSearchParams(location.search);
+  const requestedView = params.get('view');
+  if (requestedView && !location.hash) location.hash = `#/${requestedView}`;
+
   $$('[data-demo]').forEach((btn) =>
     btn.addEventListener('click', async () => {
       btn.disabled = true;
@@ -1123,7 +1128,7 @@ function boot() {
   });
 
   if (hasKey()) showDash();
-  else if (new URLSearchParams(location.search).has('demo')) showDemo().catch(() => showLanding());
+  else if (params.has('demo')) showDemo().catch(() => showLanding());
   else showLanding();
 }
 
