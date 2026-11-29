@@ -229,8 +229,27 @@ function lineChart(points, { width = 640, height = 210 } = {}) {
   </svg>`;
 }
 
-const barCell = (rate, cls = '') => `
-  <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end">
+/** Barras horizontales con etiqueta y valor. */
+function barChart(items, { width = 520, height = 190 } = {}) {
+  const data = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  if (!data.length) return `<p class="empty">Not enough data.</p>`;
+  const max = Math.max(...data.map((d) => d.value));
+  const rowH = height / data.length;
+  const left = 108;
+  return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Distribution">
+    ${data
+      .map((d, i) => {
+        const y = i * rowH + rowH * 0.22;
+        const w = Math.max(3, (d.value / max) * (width - left - 44));
+        return `<rect class="bar-fill${i % 2 ? ' alt' : ''}" x="${left}" y="${y}" width="${w}" height="${rowH * 0.56}" rx="3"/>
+          <text x="${left - 8}" y="${y + rowH * 0.4}" text-anchor="end">${esc(d.label)}</text>
+          <text class="label" x="${left + w + 8}" y="${y + rowH * 0.4}">${int(d.value)}</text>`;
+      })
+      .join('')}
+  </svg>`;
+}
+
+const barCell = (rate, cls = '') => `  <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end">
     <span class="mono">${pct(rate)}</span>
     <div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(1, Number(rate) || 0)) * 100}%"></i></div>
   </div>`;
@@ -239,7 +258,15 @@ const chip = (text, cls = '') => `<span class="tag ${cls}">${esc(text)}</span>`;
 
 const trickChips = (tricks) =>
   (tricks ?? [])
-    .map((t) => chip(t.trick) + (t.via_gap ? chip('via gap', 'accent') : ''))
+    .map((t) => {
+      const rotation =
+        t.rotation && !String(t.trick).includes(String(t.rotation)) ? chip(`${t.rotation}°`) : '';
+      const stance =
+        t.stance && t.stance !== 'regular' && !String(t.trick).includes(t.stance)
+          ? chip(t.stance)
+          : '';
+      return chip(t.trick) + rotation + stance + (t.via_gap ? chip('via gap', 'accent') : '');
+    })
     .join(' ') || '<span class="dim">—</span>';
 
 const loading = () => `<div class="loading">Loading…</div>`;
@@ -247,7 +274,7 @@ const empty = (msg) => `<p class="empty">${esc(msg)}</p>`;
 const errorBox = (msg) => `<div class="error-box">${esc(msg)}</div>`;
 
 /* --------------------------- views --------------------------- */
-const state = { season: null, gender: 'men', obstacle: '', minN: 3, order: 'land_rate', athleteQuery: '' };
+const state = { season: null, gender: 'men', family: '', stance: '', obstacle: '', minN: 2, order: 'land_rate', query: '', athleteQuery: '' };
 
 async function viewResumen(root) {
   root.innerHTML = loading();
@@ -275,7 +302,7 @@ async function viewResumen(root) {
     .map(
       (r, i) => `<tr>
         <td class="mono">${i + 1}</td>
-        <td>${esc(r.full_name)}<div class="meta dim">${esc(r.country ?? '')}</div></td>
+        <td><a href="#/athletes/${encodeURIComponent(r.person_id)}">${esc(r.full_name)}</a><div class="meta dim">${esc(r.country ?? '')}</div></td>
         <td class="r mono">${dec(r.value, 3)}</td>
         <td class="r mono dim">${r.ci_low != null ? `${dec(r.ci_low, 2)}–${dec(r.ci_high, 2)}` : '—'}</td>
         <td class="r mono dim">${int(r.n)}</td>
@@ -512,53 +539,145 @@ async function viewAthlete(root, id) {
 /* --------------------------- tricks --------------------------- */
 async function viewTricks(root) {
   root.innerHTML = loading();
-  const obstacles = ['', 'ledge', 'rail', 'edge', 'gap', 'flat_or_gap', 'transition', 'manual_pad', 'flat'];
-  const query = `/v1/tricks/leaderboard?min_n=${state.minN}&limit=100${state.obstacle ? `&obstacle=${state.obstacle}` : ''}`;
-  const res = await api(query).catch(() => ({ data: [] }));
-  const rows = res.data ?? [];
+  const tags = (await getJSON('tags.json')) ?? [];
+  if (!tags.length) {
+    root.innerHTML = empty('No tagged tricks yet.');
+    return;
+  }
 
-  const sorted = rows.slice().sort((a, b) => {
-    if (state.order === 'n') return b.n - a.n;
-    if (state.order === 'points') return (b.avg_points_landed ?? 0) - (a.avg_points_landed ?? 0);
-    return (b.land_rate ?? 0) - (a.land_rate ?? 0);
-  });
+  const families = [...new Set(tags.map((t) => t.family).filter(Boolean))].sort();
+  const obstacles = [...new Set(tags.map((t) => t.obstacle).filter(Boolean))].sort();
+  const stances = [...new Set(tags.map((t) => t.stance).filter(Boolean))].sort();
+  const q = (state.query ?? '').toLowerCase();
+
+  const filtered = tags.filter(
+    (t) =>
+      (!state.family || t.family === state.family) &&
+      (!state.stance || t.stance === state.stance) &&
+      (!state.obstacle || t.obstacle === state.obstacle) &&
+      (!q || `${t.trick} ${t.athlete ?? ''} ${t.event ?? ''}`.toLowerCase().includes(q)),
+  );
+
+  const groups = new Map();
+  for (const t of filtered) {
+    const key = `${t.trick}|${t.stance ?? ''}|${t.rotation ?? ''}|${t.obstacle ?? ''}`;
+    const g = groups.get(key) ?? {
+      trick: t.trick,
+      stance: t.stance,
+      rotation: t.rotation,
+      direction: t.direction,
+      family: t.family,
+      obstacle: t.obstacle,
+      n: 0,
+      landed: 0,
+      points: [],
+    };
+    g.n += 1;
+    if (t.made) {
+      g.landed += 1;
+      if (t.points != null) g.points.push(Number(t.points));
+    }
+    groups.set(key, g);
+  }
+
+  const rows = [...groups.values()]
+    .map((g) => ({
+      ...g,
+      rate: g.n ? g.landed / g.n : 0,
+      avg: g.points.length ? g.points.reduce((a, b) => a + b, 0) / g.points.length : null,
+    }))
+    .filter((g) => g.n >= state.minN)
+    .sort((a, b) => {
+      if (state.order === 'n') return b.n - a.n;
+      if (state.order === 'points') return (b.avg ?? 0) - (a.avg ?? 0);
+      return b.rate - a.rate;
+    })
+    .slice(0, 100);
+
+  const countBy = (field) => {
+    const map = new Map();
+    for (const t of filtered) map.set(t[field] ?? 'unknown', (map.get(t[field] ?? 'unknown') ?? 0) + 1);
+    return [...map.entries()].map(([label, value]) => ({ label, value }));
+  };
+
+  const option = (value, current, label) =>
+    `<option value="${esc(value)}" ${current === value ? 'selected' : ''}>${esc(label)}</option>`;
 
   root.innerHTML = `
     <div class="filters">
+      <input class="input" id="trickSearch" type="search" placeholder="Search trick, skater or event" value="${esc(state.query ?? '')}" style="max-width:260px">
+      <select class="select" id="family">
+        ${option('', state.family, 'All families')}
+        ${families.map((f) => option(f, state.family, f)).join('')}
+      </select>
+      <select class="select" id="stance">
+        ${option('', state.stance, 'All stances')}
+        ${stances.map((s) => option(s, state.stance, s)).join('')}
+      </select>
       <select class="select" id="obstacle">
-        ${obstacles.map((o) => `<option value="${o}" ${state.obstacle === o ? 'selected' : ''}>${o || 'All obstacles'}</option>`).join('')}
+        ${option('', state.obstacle, 'All obstacles')}
+        ${obstacles.map((o) => option(o, state.obstacle, o)).join('')}
       </select>
       <select class="select" id="minN">
-        ${[2, 3, 5, 10].map((n) => `<option value="${n}" ${state.minN === n ? 'selected' : ''}>min ${n} samples</option>`).join('')}
+        ${[1, 2, 3, 5, 10].map((n) => option(n, state.minN, `min ${n} samples`)).join('')}
       </select>
       <select class="select" id="order">
-        <option value="land_rate" ${state.order === 'land_rate' ? 'selected' : ''}>Sort by land rate</option>
-        <option value="points" ${state.order === 'points' ? 'selected' : ''}>Sort by points</option>
-        <option value="n" ${state.order === 'n' ? 'selected' : ''}>Sort by samples</option>
+        ${option('land_rate', state.order, 'Sort by land rate')}
+        ${option('points', state.order, 'Sort by points')}
+        ${option('n', state.order, 'Sort by samples')}
       </select>
     </div>
 
-    <section class="card">
-      <div class="card-head"><h3>${int(sorted.length)} tricks</h3><span class="hint">names from commentary, confidence 0.30</span></div>
-      ${sorted.length
-        ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Missed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
-          ${sorted
+    <div class="grid grid-2">
+      <section class="card">
+        <div class="card-head"><h3>By family</h3><span class="hint">${int(filtered.length)} tags</span></div>
+        ${barChart(countBy('family'))}
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>By obstacle</h3><span class="hint">where the trick happens</span></div>
+        ${barChart(countBy('obstacle'))}
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:12px">
+      <div class="card-head"><h3>${int(rows.length)} trick variants</h3><span class="hint">name + stance + rotation + obstacle</span></div>
+      ${
+        rows.length
+          ? `<table><thead><tr><th>Trick</th><th>Stance</th><th class="r">Rotation</th><th>Family</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
+          ${rows
             .map(
-              (t) => `<tr><td>${esc(t.trick)}</td><td>${chip(t.obstacle)}</td>
-              <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td><td class="r mono dim">${int(t.missed)}</td>
-              <td class="r" style="width:26%">${barCell(t.land_rate)}</td>
-              <td class="r mono">${dec(t.avg_points_landed)}</td></tr>`,
+              (t) => `<tr><td>${esc(t.trick)}</td><td>${t.stance ? chip(t.stance) : '<span class="dim">—</span>'}</td>
+              <td class="r mono">${t.rotation ? `${t.rotation}°` : '<span class="dim">—</span>'}</td>
+              <td>${chip(t.family)}</td><td>${chip(t.obstacle)}</td>
+              <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td>
+              <td class="r" style="width:22%">${barCell(t.rate)}</td>
+              <td class="r mono">${t.avg == null ? '—' : dec(t.avg)}</td></tr>`,
             )
             .join('')}
         </tbody></table>`
-        : empty('No trick matches the filter.')}
-      <p class="hint" style="margin-top:12px">Points are computed on landed attempts only; misses usually score 0.</p>
+          : empty('No trick matches the filter.')
+      }
+      <p class="hint" style="margin-top:12px">Names come from commentary at confidence 0.30. Rotation and stance are only shown when stated. Points are computed on landed attempts.</p>
     </section>
   `;
 
-  $('#obstacle', root).addEventListener('change', (e) => { state.obstacle = e.target.value; render(); });
-  $('#minN', root).addEventListener('change', (e) => { state.minN = Number(e.target.value); render(); });
-  $('#order', root).addEventListener('change', (e) => { state.order = e.target.value; render(); });
+  $('#trickSearch', root).addEventListener('input', (e) => {
+    state.query = e.target.value;
+    clearTimeout(viewTricks.timer);
+    viewTricks.timer = setTimeout(async () => {
+      await render('tricks');
+      const input = $('#trickSearch');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }, 250);
+  });
+  $('#family', root).addEventListener('change', (e) => { state.family = e.target.value; render('tricks'); });
+  $('#stance', root).addEventListener('change', (e) => { state.stance = e.target.value; render('tricks'); });
+  $('#obstacle', root).addEventListener('change', (e) => { state.obstacle = e.target.value; render('tricks'); });
+  $('#minN', root).addEventListener('change', (e) => { state.minN = Number(e.target.value); render('tricks'); });
+  $('#order', root).addEventListener('change', (e) => { state.order = e.target.value; render('tricks'); });
 }
 
 /* --------------------------- events --------------------------- */
@@ -568,10 +687,14 @@ async function viewEvents(root, eventId) {
   root.innerHTML = loading();
   const [seasons, events] = await Promise.all([api('/v1/seasons'), api('/v1/events?limit=100')]);
   const all = events.data ?? [];
-  const list = state.season ? all.filter((e) => e.season === state.season) : all;
+  const q = (state.eventQuery ?? '').toLowerCase();
+  const list = all
+    .filter((e) => !state.season || e.season === state.season)
+    .filter((e) => !q || `${e.name} ${e.city ?? ''} ${e.country ?? ''}`.toLowerCase().includes(q));
 
   root.innerHTML = `
     <div class="filters">
+      <input class="input" id="eventSearch" type="search" placeholder="Search event or city" value="${esc(state.eventQuery ?? '')}" style="max-width:240px">
       <button class="chip" data-season="" aria-pressed="${state.season === null}">All</button>
       ${(seasons.data ?? [])
         .map((s) => `<button class="chip" data-season="${s.season}" aria-pressed="${state.season === s.season}">${s.season}</button>`)
@@ -597,9 +720,25 @@ async function viewEvents(root, eventId) {
   $$('[data-season]', root).forEach((btn) =>
     btn.addEventListener('click', () => {
       state.season = btn.dataset.season ? Number(btn.dataset.season) : null;
-      render();
+      render('events');
     }),
   );
+
+  const search = $('#eventSearch', root);
+  if (search) {
+    search.addEventListener('input', (e) => {
+      state.eventQuery = e.target.value;
+      clearTimeout(viewEvents.timer);
+      viewEvents.timer = setTimeout(async () => {
+        await render('events');
+        const input = $('#eventSearch');
+        if (input) {
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+        }
+      }, 250);
+    });
+  }
 }
 
 async function viewEvento(root, id) {
@@ -610,6 +749,7 @@ async function viewEvento(root, id) {
   ]);
 
   const e = event.data;
+  const videos = (await getJSON('videos.json'))?.[e.id] ?? [];
   const contests = e.contests ?? [];
   const rows = results?.data ?? [];
 
@@ -643,6 +783,12 @@ async function viewEvento(root, id) {
 
   root.innerHTML = `
     <p style="margin-bottom:14px"><a class="muted" href="#/events">← All events</a></p>
+    ${
+      videos.length
+        ? `<p style="margin-bottom:14px"><a class="btn btn-sm" href="${esc(videos[0].url)}" target="_blank" rel="noopener">▶ Watch on YouTube</a>
+           <span class="hint" style="margin-left:8px">${esc(videos[0].title ?? '')}</span></p>`
+        : ''
+    }
     <div class="kpis">
       <div class="kpi"><div class="label">Season</div><div class="value">${e.season}</div><div class="sub">${esc(e.series ?? '')}</div></div>
       <div class="kpi"><div class="label">Venue</div><div class="value" style="font-size:1.05rem">${esc(e.city ?? '—')}</div><div class="sub">${esc(e.country ?? '')}</div></div>
