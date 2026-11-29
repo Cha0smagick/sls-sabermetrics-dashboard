@@ -933,21 +933,21 @@ function viewApi(root) {
 
 /* ---------------------------- router --------------------------- */
 const ROUTES = [
-  ['resumen', 'Overview', viewResumen],
+  ['overview', 'Overview', viewResumen],
   ['athletes', 'Athletes', viewAthletes],
   ['tricks', 'Tricks', viewTricks],
   ['events', 'Events', viewEvents],
-  ['analitica', 'Analytics', viewAnalitica],
+  ['analytics', 'Analytics', viewAnalitica],
   ['api', 'API', viewApi],
 ];
 
 const TITLES = Object.fromEntries(ROUTES.map(([key, label]) => [key, label]));
 const SUBTITLES = {
-  resumen: 'Corpus status, ranking and global consistency.',
+  overview: 'Corpus status, ranking and global consistency.',
   athletes: 'Profile, career and land rate per athlete.',
   tricks: 'Land rate and points per trick and obstacle.',
   events: 'Seasons, competitions, rounds and attempts.',
-  analitica: 'Start order, judge panel and sponsorships.',
+  analytics: 'Start order, judge panel and sponsorships.',
   api: 'Route catalogue and free-tier guide.',
 };
 
@@ -1020,7 +1020,7 @@ function showDash() {
   const target = pendingView
     ? `#/${pendingView}`
     : !location.hash || location.hash === '#/'
-      ? '#/resumen'
+      ? '#/overview'
       : null;
   const key = pendingView;
   pendingView = null;
