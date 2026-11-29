@@ -953,14 +953,14 @@ const SUBTITLES = {
 
 let currentView = null;
 
-async function render() {
+async function render(explicitKey) {
   const nav = $('#nav');
   nav.hidden = false;
   nav.innerHTML = ROUTES.map(
     ([key, label]) => `<a href="#/${key}" ${currentView === key ? 'aria-current="page"' : ''}>${label}</a>`,
   ).join('');
 
-  const hash = location.hash.replace(/^#\/?/, '');
+  const hash = explicitKey ?? location.hash.replace(/^#\/?/, '');
   const [key, ...rest] = hash.split('/');
   const route = ROUTES.find(([k]) => k === key) ?? ROUTES[0];
 
@@ -1017,8 +1017,15 @@ function showDash() {
   if (demoMode) {
     $('#demoDate').textContent = date(corpusAsOf);
   }
-  if (!location.hash || location.hash === '#/') location.hash = '#/resumen';
-  render();
+  const target = pendingView
+    ? `#/${pendingView}`
+    : !location.hash || location.hash === '#/'
+      ? '#/resumen'
+      : null;
+  const key = pendingView;
+  pendingView = null;
+  if (target) history.replaceState(null, '', target);
+  render(key);
 }
 
 async function showDemo() {
@@ -1050,6 +1057,7 @@ function buildLandingLists() {
 }
 
 let openKeyDialog = () => {};
+let pendingView = null;
 
 function setupKeyDialog() {
   const dialog = $('#keyDialog');
@@ -1108,7 +1116,7 @@ function boot() {
   // Enlace directo que sobrevive cuando el cliente pierde el fragmento.
   const params = new URLSearchParams(location.search);
   const requestedView = params.get('view');
-  if (requestedView && !location.hash) location.hash = `#/${requestedView}`;
+  if (requestedView) pendingView = requestedView;
 
   $$('[data-demo]').forEach((btn) =>
     btn.addEventListener('click', async () => {
