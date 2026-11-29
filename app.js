@@ -293,7 +293,7 @@ async function viewResumen(root) {
     ['Events', int(m.events), m.coverage],
     ['Competitions', int(m.contests), `${int(m.rounds)} rounds`],
     ['Attempts', int(m.attempts), `${int(m.judge_scores)} notas of juez`],
-    ['Land rate', pct(overall.land_rate), `${int(overall.landed)} of ${int(overall.attempts)}`],
+    ['Land rate', pct(overall.land_rate), `${int(overall.landed)} of ${int(overall.trick_attempts ?? overall.attempts)} best tricks`],
     ['Tagged tricks', int(m.tagged_attempts), `${int(m.video_trick_mentions)} mentions`],
     ['Transcripts', int(m.transcripts), `${int(m.events_with_transcript)} events`],
   ];
@@ -467,7 +467,7 @@ async function viewAthlete(root, id) {
       <div class="kpi"><div class="label">Stance</div><div class="value" style="font-size:1.1rem">${esc(p.stance ?? '—')}</div><div class="sub">${esc(p.sponsor ?? '')}</div></div>
       <div class="kpi"><div class="label">Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">${int(p.career?.wins)} wins</div></div>
       <div class="kpi"><div class="label">Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">${int(p.career?.seconds)} seconds · ${int(p.career?.thirds)} thirds</div></div>
-      <div class="kpi"><div class="label">Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.attempts)} attempts</div></div>
+      <div class="kpi"><div class="label">Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.trick_attempts)} best tricks</div></div>
     </div>
 
     <div class="grid grid-2">
