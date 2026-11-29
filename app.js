@@ -270,6 +270,29 @@ const trickChips = (tricks) =>
     .join(' ') || '<span class="dim">—</span>';
 
 const loading = () => `<div class="loading">Loading…</div>`;
+
+let photoMap = null;
+async function loadPhotos() {
+  if (!photoMap) photoMap = (await getJSON('photos.json')) ?? {};
+  return photoMap;
+}
+
+const initials = (name) =>
+  String(name ?? '?')
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+function avatar(athlete, big = false) {
+  const photo = photoMap?.[athlete.id];
+  const cls = `avatar${big ? ' big' : ''}`;
+  if (photo?.url) {
+    return `<img class="${cls}" src="${esc(photo.url)}" alt="${esc(athlete.full_name)}" loading="lazy" title="${esc(photo.credit ?? '')}">`;
+  }
+  return `<span class="${cls} fallback" aria-hidden="true">${esc(initials(athlete.full_name))}</span>`;
+}
 const empty = (msg) => `<p class="empty">${esc(msg)}</p>`;
 const errorBox = (msg) => `<div class="error-box">${esc(msg)}</div>`;
 
@@ -392,6 +415,7 @@ async function viewAthletes(root, id) {
 
   root.innerHTML = loading();
   const all = await loadAthletes();
+  await loadPhotos();
   const list = all
     .filter((a) => a.full_name.toLowerCase().includes(state.athleteQuery.toLowerCase()))
     .slice(0, 60);
@@ -405,7 +429,7 @@ async function viewAthletes(root, id) {
       <div class="list">
         ${list
           .map(
-            (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">
+            (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">${avatar(a)}
               <div class="grow">
                 <div class="name">${esc(a.full_name)}</div>
                 <div class="meta">${esc(a.country ?? '')}${a.stance ? ` · ${esc(a.stance)}` : ''}${a.dob ? ` · ${date(a.dob)}` : ''}</div>
@@ -424,7 +448,7 @@ async function viewAthletes(root, id) {
     $('.list', root).innerHTML =
       filtered
         .map(
-          (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">
+          (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">${avatar(a)}
             <div class="grow"><div class="name">${esc(a.full_name)}</div>
             <div class="meta">${esc(a.country ?? '')}${a.stance ? ` · ${esc(a.stance)}` : ''}</div></div>
             <span class="tag">${int(a.source_records)}</span></a>`,
@@ -442,6 +466,7 @@ async function viewAthlete(root, id) {
   ]);
 
   const p = profile.data;
+  await loadPhotos();
   const c = consistency?.data ?? null;
   const rows = attempts?.data ?? [];
 
@@ -461,6 +486,14 @@ async function viewAthlete(root, id) {
 
   root.innerHTML = `
     <p style="margin-bottom:14px"><a class="muted" href="#/athletes">← All athletes</a></p>
+    <div style="display:flex;gap:16px;align-items:center;margin-bottom:18px">
+      ${avatar(p, true)}
+      <div>
+        <h2 style="font-size:1.4rem">${esc(p.full_name)}</h2>
+        <p class="muted" style="font-size:.85rem">${esc(p.country ?? '')}${p.stance ? ` · ${esc(p.stance)}` : ''}</p>
+        ${photoMap?.[p.id]?.credit ? `<p class="credit">Photo: ${esc(photoMap[p.id].credit)}</p>` : ''}
+      </div>
+    </div>
     <div class="kpis">
       <div class="kpi"><div class="label">Age</div><div class="value">${p.age ?? '—'}</div><div class="sub">${esc(date(p.dob))}</div></div>
       <div class="kpi"><div class="label">Country</div><div class="value" style="font-size:1.1rem">${esc(p.country ?? '—')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
