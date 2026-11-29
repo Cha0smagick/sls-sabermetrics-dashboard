@@ -298,3 +298,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .68); backdrop-filter: blur(3px); }
 .avatar.fallback{display:flex;align-items:center;justify-content:center;font:600 .78rem var(--mono);color:var(--muted)}
 .credit{font-size:.68rem;color:var(--dim)}
 
+
+.brand-mark{width:22px;height:22px;object-fit:contain;border-radius:4px}
+.badge-unofficial{margin-left:8px;padding:2px 7px;border-radius:5px;font:600 .62rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(255,90,31,.35);background:rgba(255,90,31,.08)}
+
