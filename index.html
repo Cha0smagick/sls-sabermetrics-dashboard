@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SLS Sabermetrics — datos de Street League, intento por intento</title>
-<meta name="description" content="API de datos de Street League Skateboarding: resultados oficiales, notas de juez, intentos, trucos por intento, consistencia y ratings. Free tier de 1.000 llamadas al día.">
+<title>SLS Sabermetrics — Street League data, attempt by attempt</title>
+<meta name="description" content="Street League Skateboarding data API: official results, judge scores, every attempt, tricks per attempt, consistency and ratings. 1,000 free calls per day.">
 <meta name="theme-color" content="#0A0B0D">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230A0B0D'/><path d='M8 24 16 8l8 16' stroke='%23FF5A1F' stroke-width='3' fill='none' stroke-linejoin='round'/></svg>">
@@ -12,112 +12,112 @@
 <body>
 
 <header class="topbar">
-  <a class="brand" href="#/" aria-label="Inicio">
+  <a class="brand" href="#/" aria-label="Home">
     <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 16 7l10 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
     <span class="brand-text">SLS <b>Sabermetrics</b></span>
   </a>
-  <nav class="nav" id="nav" aria-label="Secciones" hidden></nav>
+  <nav class="nav" id="nav" aria-label="Sections" hidden></nav>
   <div class="topbar-actions">
-    <button class="btn btn-ghost" id="loginBtn" type="button">Cargar clave</button>
-    <button class="btn btn-ghost" id="logoutBtn" type="button" hidden>Cerrar sesión</button>
+    <button class="btn btn-ghost" id="loginBtn" type="button">Load key</button>
+    <button class="btn btn-ghost" id="logoutBtn" type="button" hidden>Sign out</button>
   </div>
 </header>
 
 <main>
-  <!-- ============ LANDING (sin clave) ============ -->
   <section id="landing">
 
     <section class="hero">
-      <p class="eyebrow">Street League Skateboarding · datos crudos + sabermetría</p>
-      <h1>Los datos que la<br><em>narración no cuenta.</em></h1>
+      <p class="eyebrow">Street League Skateboarding · raw data + sabermetrics</p>
+      <h1>The data the<br><em>broadcast never shows.</em></h1>
       <p class="lede">
-        Cada intento de cada ronda de Street League, con sus notas de juez, su sección
-        —línea o best trick—, si se aterrizó o se falló, y qué truco se hizo en él.
-        Datos atómicos, más las métricas que se derivan de ellos.
+        Every attempt of every round of Street League, with its five judge scores,
+        its section — run or best trick —, whether it landed or was missed, and which
+        trick was done on it. Atomic data, plus the metrics derived from it.
       </p>
       <div class="hero-actions">
-        <button class="btn btn-primary" type="button" data-demo>Ver el tablero completo</button>
+        <button class="btn btn-primary" type="button" data-demo>Open the full dashboard</button>
         <a class="btn" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">
-          Probar la API
+          Get the API
         </a>
       </div>
-      <p class="micro">Todo el corpus abierto, sin clave · La API para integrarlo · 1.000 llamadas gratis al día</p>
+      <p class="micro">Whole corpus open, no key · API for integration · 1,000 free calls per day</p>
     </section>
 
-    <section class="strip" aria-label="Qué hay dentro">
+    <section class="strip" aria-label="What is inside">
       <article class="strip-item">
-        <h3>Resultados oficiales</h3>
-        <p>Eventos, competencias por género, rondas, heats, entradas con orden de salida, seed y bib, y resultados con puntaje contado.</p>
+        <h3>Official results</h3>
+        <p>Events, competitions split by gender, rounds, heats, entries with start order, seed and bib, and results with counted score.</p>
       </article>
       <article class="strip-item">
-        <h3>Intentos, no totales</h3>
-        <p>Cada run y cada best trick por separado, con puntos, si es válido, si cuenta, si es descarte y si es penalización.</p>
+        <h3>Attempts, not totals</h3>
+        <p>Every run and every best trick separately, with points, validity, whether it counts, whether it is dropped and whether it carries a penalty.</p>
       </article>
       <article class="strip-item">
-        <h3>Notas de juez</h3>
-        <p>Las cinco planillas por intento, con la nota descartada marcada. De ahí salen severidad y desacuerdo del panel.</p>
+        <h3>Judge scores</h3>
+        <p>The five scorecards per attempt, with the discarded score flagged. Panel severity and disagreement are derived from them.</p>
       </article>
       <article class="strip-item">
-        <h3>Trucos por intento</h3>
-        <p>Qué truco se hizo en cada intento, si fue combinación, en qué obstáculo y de qué familia. Con la confianza declarada.</p>
+        <h3>Tricks per attempt</h3>
+        <p>Which trick was done on each attempt, whether it was a combination, on what obstacle and of what family. With the stated confidence.</p>
       </article>
       <article class="strip-item">
-        <h3>Consistencia</h3>
-        <p>Tasa de acierto por skater, por modalidad y por número de intento. Sirve para separar talento de regularidad.</p>
+        <h3>Consistency</h3>
+        <p>Land rate per skater, per format and per attempt number. Separates talent from regularity.</p>
       </article>
       <article class="strip-item">
         <h3>Ratings</h3>
-        <p>Plackett-Luce por género con contracción y bootstrap, más el detalle de cada competencia.</p>
+        <p>Gender-separated Plackett-Luce with shrinkage and bootstrap, plus the detail of every contest.</p>
       </article>
     </section>
 
     <section class="section">
       <div class="section-head">
-        <h2>Qué puedes preguntar</h2>
-        <p class="section-sub">Cada fila es una llamada real a la API.</p>
+        <h2>What you can ask</h2>
+        <p class="section-sub">Every card is a real API call.</p>
       </div>
       <div class="queries" id="queries"></div>
     </section>
 
     <section class="section">
       <div class="section-head">
-        <h2>El dato es gratis. La API es para integrarlo.</h2>
-        <p class="section-sub">Sin trampa: el tablero muestra el corpus completo, no una muestra recortada.</p>
+        <h2>The data is free. The API is for integrating it.</h2>
+        <p class="section-sub">No bait: the dashboard shows the whole corpus, not a trimmed sample.</p>
       </div>
       <div class="grid grid-2">
         <article class="card">
-          <div class="card-head"><h3>En este tablero</h3><span class="hint">sin clave</span></div>
+          <div class="card-head"><h3>In this dashboard</h3><span class="hint">no key</span></div>
           <ul class="ticks">
-            <li>Los 44 eventos, 83 competencias y 2.369 resultados</li>
-            <li>Los 12.915 intentos con notas de juez y trucos</li>
-            <li>Rankings, consistencia y leaderboard de trucos</li>
-            <li>Descarga manual: es un JSON estático, sin paginación</li>
-            <li>Foto fija: se regenera cuando se publica una nueva versión</li>
+            <li>All 44 events, 83 competitions and 2,369 results</li>
+            <li>All 12,915 attempts with judge scores and tricks</li>
+            <li>Rankings, consistency and the trick leaderboard</li>
+            <li>Manual download: it is static JSON, no pagination</li>
+            <li>A snapshot: regenerated when a new version ships</li>
           </ul>
         </article>
         <article class="card">
-          <div class="card-head"><h3>Con la API</h3><span class="hint">desde 9,99 $/mes</span></div>
+          <div class="card-head"><h3>With the API</h3><span class="hint">from $9.99/mo</span></div>
           <ul class="ticks">
-            <li>Las mismas cifras, servidas al instante y paginadas</li>
-            <li>Filtros por temporada, género, obstáculo y mínimo de muestras</li>
-            <li>Datos frescos: se sincroniza cada 6 horas</li>
-            <li>Integración en tu producto, sin scrapear HTML ni JSON</li>
-            <li>1.000 llamadas al día gratis para probar</li>
+            <li>The same numbers, served on demand and paginated</li>
+            <li>Filters by season, gender, obstacle and minimum samples</li>
+            <li>Fresh data: synced every 6 hours</li>
+            <li>Drop into your product, no scraping of HTML or JSON</li>
+            <li>1,000 free calls per day to try it</li>
           </ul>
-          <p style="margin-top:16px"><a class="btn" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Ver planes</a></p>
+          <p style="margin-top:16px"><a class="btn" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">See plans</a></p>
         </article>
       </div>
     </section>
 
-    <section class="section" id="endpoints-section">      <div class="section-head">
+    <section class="section" id="endpoints-section">
+      <div class="section-head">
         <h2>Endpoints</h2>
         <p class="section-sub">
-          Base: <code>https://sls-sabermetrics.p.rapidapi.com</code> · cabeceras
-          <code>x-rapidapi-key</code> y <code>x-rapidapi-host</code>.
+          Base: <code>https://sls-sabermetrics.p.rapidapi.com</code> · headers
+          <code>x-rapidapi-key</code> and <code>x-rapidapi-host</code>.
         </p>
       </div>
       <div class="endpoint-tools">
-        <input class="input" id="endpointFilter" type="search" placeholder="Filtrar por ruta o descripción" aria-label="Filtrar endpoints">
+        <input class="input" id="endpointFilter" type="search" placeholder="Filter by path or description" aria-label="Filter endpoints">
         <span class="mono muted" id="endpointCount"></span>
       </div>
       <div class="endpoint-list" id="endpointList"></div>
@@ -125,28 +125,27 @@
 
     <section class="section">
       <div class="section-head">
-        <h2>Preguntas frecuentes</h2>
+        <h2>Frequently asked questions</h2>
       </div>
       <div class="faq" id="faq"></div>
     </section>
 
     <section class="cta-final">
-      <h2>Empieza con 1.000 llamadas gratis al día</h2>
-      <p>Sin tarjeta. La misma base de datos que ves en el tablero.</p>
-      <a class="btn btn-primary" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Abrir en RapidAPI</a>
+      <h2>Start with 1,000 free calls per day</h2>
+      <p>No credit card. The same database you see in the dashboard.</p>
+      <a class="btn btn-primary" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Open on RapidAPI</a>
     </section>
 
   </section>
 
-  <!-- ============ TABLERO (demo o con clave) ============ -->
   <section id="dash" hidden>
     <div class="demo-banner" id="demoBanner" hidden>
-      <span><b>Datos abiertos</b> · corpus completo al <span id="demoDate"></span>, sin clave. La API es para integrarlos.</span>
-      <a class="btn btn-sm" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Ver la API</a>
+      <span><b>Open data</b> · full corpus as of <span id="demoDate"></span>, no key. The API is for integrating it.</span>
+      <a class="btn btn-sm" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">See the API</a>
     </div>
     <div class="dash-head">
       <div class="dash-title">
-        <h1 id="viewTitle">Resumen</h1>
+        <h1 id="viewTitle">Overview</h1>
         <p class="muted" id="viewSub"></p>
       </div>
       <div class="dash-meta mono" id="dashMeta"></div>
@@ -157,17 +156,18 @@
 
 <footer class="footer">
   <p>
-    Datos de resultados: RAW MOTION / Street League. Trucos: alineación de narración con confianza declarada,
-    no etiquetado oficial. Este tablero no está afiliado a Street League.
+    Results: RAW MOTION / Street League. Tricks: commentary alignment with stated confidence,
+    not official tagging. This dashboard is not affiliated with Street League.
   </p>
+  <div class="translate" id="google_translate_element"></div>
 </footer>
 
 <dialog id="keyDialog">
   <form method="dialog" class="key-form" id="keyForm">
-    <h2>Clave de RapidAPI</h2>
+    <h2>RapidAPI key</h2>
     <p class="muted">
-      Se guarda solo en este navegador. No se envía a ningún servidor nuestro.
-      La encuentras en tu <a href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">app de RapidAPI</a>.
+      Stored only in this browser. It is never sent to a server of ours.
+      Find it in your <a href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">RapidAPI app</a>.
     </p>
     <label class="field">
       <span>X-RapidAPI-Key</span>
@@ -175,12 +175,19 @@
     </label>
     <p class="error" id="keyError" hidden></p>
     <div class="key-actions">
-      <button class="btn" value="cancel" type="submit" formnovalidate>Cancelar</button>
-      <button class="btn btn-primary" value="save" type="submit">Cargar</button>
+      <button class="btn" value="cancel" type="submit" formnovalidate>Cancel</button>
+      <button class="btn btn-primary" value="save" type="submit">Load</button>
     </div>
   </form>
 </dialog>
 
+<script>
+  function googleTranslateElementInit() {
+    if (!window.google || !google.translate) return;
+    new google.translate.TranslateElement({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element');
+  }
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" defer></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

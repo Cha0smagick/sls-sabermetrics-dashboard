@@ -1,5 +1,5 @@
-/* SLS Sabermetrics — tablero estático para GitHub Pages.
-   Sin dependencias. La clave de RapidAPI vive solo en localStorage. */
+/* SLS Sabermetrics — static dashboard for GitHub Pages.
+   No dependencies. The RapidAPI key lives only in localStorage. */
 
 const HOST = 'sls-sabermetrics.p.rapidapi.com';
 const BASE = `https://${HOST}`;
@@ -36,17 +36,17 @@ const getJSON = async (path) => {
 };
 
 const locked = () =>
-  Object.assign(new Error('Ese recurso no está en la copia estática.'), { locked: true });
+  Object.assign(new Error('That resource is not in the static snapshot.'), { locked: true });
 
 async function loadCorpus() {
   if (corpusIndex) return corpusIndex;
   corpusIndex = await getJSON('index.json');
-  if (!corpusIndex) throw new Error('Los datos del tablero no están disponibles.');
+  if (!corpusIndex) throw new Error('Dashboard data is not available.');
   corpusAsOf = corpusIndex.as_of;
   return corpusIndex;
 }
 
-/** Resuelve una ruta de la API contra el corpus estático. */
+/** Resolves an API route against the static corpus. */
 async function staticApi(path) {
   const index = await loadCorpus();
   const [rawPath, query = ''] = path.split('?');
@@ -173,10 +173,10 @@ async function api(path, ttl = TTL) {
 
   if (res.status === 401 || res.status === 403) {
     localStorage.removeItem(KEY_STORE);
-    throw new Error('Clave rechazada por RapidAPI. Vuelve a cargarla.');
+    throw new Error('RapidAPI rejected the key. Load it again.');
   }
   if (res.status === 429) {
-    throw new Error('Cupo diario agotado en tu plan de RapidAPI.');
+    throw new Error('Daily quota exhausted on your RapidAPI plan.');
   }
   if (!res.ok) {
     const body = await res.text().catch(() => '');
@@ -190,10 +190,10 @@ async function api(path, ttl = TTL) {
 
 const hasKey = () => Boolean(localStorage.getItem(KEY_STORE));
 
-/* --------------------------- gráficas -------------------------- */
+/* --------------------------- charts -------------------------- */
 function lineChart(points, { width = 640, height = 210 } = {}) {
   const data = points.filter((p) => p.value != null);
-  if (data.length < 2) return `<p class="empty">Sin datos suficientes.</p>`;
+  if (data.length < 2) return `<p class="empty">Not enough data.</p>`;
 
   const pad = { t: 14, r: 16, b: 30, l: 38 };
   const innerW = width - pad.l - pad.r;
@@ -237,11 +237,16 @@ const barCell = (rate, cls = '') => `
 
 const chip = (text, cls = '') => `<span class="tag ${cls}">${esc(text)}</span>`;
 
-const loading = () => `<div class="loading">Cargando…</div>`;
+const trickChips = (tricks) =>
+  (tricks ?? [])
+    .map((t) => chip(t.trick) + (t.via_gap ? chip('via gap', 'accent') : ''))
+    .join(' ') || '<span class="dim">—</span>';
+
+const loading = () => `<div class="loading">Loading…</div>`;
 const empty = (msg) => `<p class="empty">${esc(msg)}</p>`;
 const errorBox = (msg) => `<div class="error-box">${esc(msg)}</div>`;
 
-/* --------------------------- vistas --------------------------- */
+/* --------------------------- views --------------------------- */
 const state = { season: null, gender: 'men', obstacle: '', minN: 3, order: 'land_rate', athleteQuery: '' };
 
 async function viewResumen(root) {
@@ -258,12 +263,12 @@ async function viewResumen(root) {
   const overall = cons.data.overall ?? {};
 
   const kpis = [
-    ['Eventos', int(m.events), m.coverage],
-    ['Competencias', int(m.contests), `${int(m.rounds)} rondas`],
-    ['Intentos', int(m.attempts), `${int(m.judge_scores)} notas de juez`],
-    ['Tasa de acierto', pct(overall.land_rate), `${int(overall.landed)} de ${int(overall.attempts)}`],
-    ['Trucos etiquetados', int(m.tagged_attempts), `${int(m.video_trick_mentions)} menciones`],
-    ['Transcripciones', int(m.transcripts), `${int(m.events_with_transcript)} eventos`],
+    ['Events', int(m.events), m.coverage],
+    ['Competitions', int(m.contests), `${int(m.rounds)} rounds`],
+    ['Attempts', int(m.attempts), `${int(m.judge_scores)} notas of juez`],
+    ['Land rate', pct(overall.land_rate), `${int(overall.landed)} of ${int(overall.attempts)}`],
+    ['Tagged tricks', int(m.tagged_attempts), `${int(m.video_trick_mentions)} mentions`],
+    ['Transcripts', int(m.transcripts), `${int(m.events_with_transcript)} events`],
   ];
 
   const rankRows = (rank?.data ?? [])
@@ -281,7 +286,7 @@ async function viewResumen(root) {
   const modeRows = byMode
     .map(
       (r) => `<tr>
-        <td>${esc(r.mode === 'best_trick' ? 'Best trick' : 'Línea')}</td>
+        <td>${esc(r.mode === 'best_trick' ? 'Best trick' : 'Run')}</td>
         <td class="r mono">${int(r.attempts)}</td>
         <td class="r mono">${int(r.landed)}</td>
         <td class="r" style="width:38%">${barCell(r.land_rate)}</td>
@@ -291,7 +296,7 @@ async function viewResumen(root) {
 
   const attemptNo = (cons.data.by_mode_attempt_no ?? [])
     .filter((r) => r.mode === 'best_trick')
-    .map((r) => ({ label: `${r.attempt_no}º`, value: r.land_rate }));
+    .map((r) => ({ label: `#${r.attempt_no}`, value: r.land_rate }));
 
   const trickRows = (tricks?.data ?? [])
     .map(
@@ -313,27 +318,27 @@ async function viewResumen(root) {
     <div class="grid grid-2">
       <section class="card">
         <div class="card-head">
-          <h3>Ranking Plackett-Luce</h3>
+          <h3>Plackett-Luce ranking</h3>
           <div class="filters" style="margin:0">
-            <button class="chip" data-gender="men" aria-pressed="${state.gender === 'men'}">Masculino</button>
-            <button class="chip" data-gender="women" aria-pressed="${state.gender === 'women'}">Femenino</button>
+            <button class="chip" data-gender="men" aria-pressed="${state.gender === 'men'}">Men</button>
+            <button class="chip" data-gender="women" aria-pressed="${state.gender === 'women'}">Women</button>
           </div>
         </div>
-        ${rankRows ? `<table><thead><tr><th>#</th><th>Atleta</th><th class="r">Rating</th><th class="r">IC 95%</th><th class="r">n</th></tr></thead><tbody>${rankRows}</tbody></table>` : empty('Sin ratings para este género.')}
-        <p class="hint" style="margin-top:10px">Separado por género y experimental hasta superar el backtest 2026.</p>
+        ${rankRows ? `<table><thead><tr><th>#</th><th>Athlete</th><th class="r">Rating</th><th class="r">95% CI</th><th class="r">n</th></tr></thead><tbody>${rankRows}</tbody></table>` : empty('No ratings for this gender.')}
+        <p class="hint" style="margin-top:10px">Gender-separated and experimental until the 2026 backtest passes.</p>
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>Consistencia por modalidad</h3><span class="hint">${int(overall.attempts)} intentos</span></div>
-        <table><thead><tr><th>Modalidad</th><th class="r">Intentos</th><th class="r">Aterrizados</th><th class="r">Tasa</th></tr></thead><tbody>${modeRows}</tbody></table>
-        <div class="card-head" style="margin-top:18px"><h3>Tasa en best trick por número de intento</h3></div>
+        <div class="card-head"><h3>Consistency by format</h3><span class="hint">${int(overall.attempts)} attempts</span></div>
+        <table><thead><tr><th>Format</th><th class="r">Attempts</th><th class="r">Landed</th><th class="r">Rate</th></tr></thead><tbody>${modeRows}</tbody></table>
+        <div class="card-head" style="margin-top:18px"><h3>Best-trick land rate by attempt number</h3></div>
         ${lineChart(attemptNo, { width: 560, height: 170 })}
       </section>
     </div>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Trucos con mejor tasa de acierto</h3><span class="hint">mínimo ${state.minN} muestras</span></div>
-      ${trickRows ? `<table><thead><tr><th>Truco</th><th>Obstáculo</th><th class="r">n</th><th class="r">Acierto</th><th class="r">Puntos</th></tr></thead><tbody>${trickRows}</tbody></table>` : empty('Aún no hay trucos con suficientes muestras.')}
+      <div class="card-head"><h3>Tricks with the best land rate</h3><span class="hint">minimum ${state.minN} samples</span></div>
+      ${trickRows ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>${trickRows}</tbody></table>` : empty('No tricks with enough samples yet.')}
     </section>
   `;
 
@@ -345,7 +350,7 @@ async function viewResumen(root) {
   );
 }
 
-/* --------------------------- atletas --------------------------- */
+/* --------------------------- athletes --------------------------- */
 let athleteIndex = null;
 
 async function loadAthletes() {
@@ -355,8 +360,8 @@ async function loadAthletes() {
   return athleteIndex;
 }
 
-async function viewAtletas(root, id) {
-  if (id) return viewAtleta(root, id);
+async function viewAthletes(root, id) {
+  if (id) return viewAthlete(root, id);
 
   root.innerHTML = loading();
   const all = await loadAthletes();
@@ -366,22 +371,22 @@ async function viewAtletas(root, id) {
 
   root.innerHTML = `
     <div class="filters">
-      <input class="input" id="athleteSearch" type="search" placeholder="Buscar atleta por nombre" value="${esc(state.athleteQuery)}" aria-label="Buscar atleta">
+      <input class="input" id="athleteSearch" type="search" placeholder="Search athlete by name" value="${esc(state.athleteQuery)}" aria-label="Buscar atleta">
     </div>
     <section class="card">
-      <div class="card-head"><h3>${int(all.length)} atletas</h3><span class="hint">${int(list.length)} en pantalla</span></div>
+      <div class="card-head"><h3>${int(all.length)} athletes</h3><span class="hint">${int(list.length)} shown</span></div>
       <div class="list">
         ${list
           .map(
-            (a) => `<a class="list-row" href="#/atletas/${encodeURIComponent(a.id)}">
+            (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">
               <div class="grow">
                 <div class="name">${esc(a.full_name)}</div>
                 <div class="meta">${esc(a.country ?? '')}${a.stance ? ` · ${esc(a.stance)}` : ''}${a.dob ? ` · ${date(a.dob)}` : ''}</div>
               </div>
-              <span class="tag">${int(a.source_records)} registros</span>
+              <span class="tag">${int(a.source_records)} records</span>
             </a>`,
           )
-          .join('') || empty('Ningún atleta coincide.')}
+          .join('') || empty('No athlete matches.')}
       </div>
     </section>
   `;
@@ -392,16 +397,16 @@ async function viewAtletas(root, id) {
     $('.list', root).innerHTML =
       filtered
         .map(
-          (a) => `<a class="list-row" href="#/atletas/${encodeURIComponent(a.id)}">
+          (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">
             <div class="grow"><div class="name">${esc(a.full_name)}</div>
             <div class="meta">${esc(a.country ?? '')}${a.stance ? ` · ${esc(a.stance)}` : ''}</div></div>
             <span class="tag">${int(a.source_records)}</span></a>`,
         )
-        .join('') || empty('Ningún atleta coincide.');
+        .join('') || empty('No athlete matches.');
   });
 }
 
-async function viewAtleta(root, id) {
+async function viewAthlete(root, id) {
   root.innerHTML = loading();
   const [profile, consistency, attempts] = await Promise.all([
     api(`/v1/athletes/${encodeURIComponent(id)}`),
@@ -418,44 +423,44 @@ async function viewAtleta(root, id) {
       (a) => `<tr class="click" data-attempt="${esc(a.id)}">
         <td class="mono">${esc(a.season ?? '')}</td>
         <td>${esc(a.round_name ?? '')}</td>
-        <td>${a.mode === 'best_trick' ? chip('best trick') : chip('línea')}</td>
+        <td>${a.mode === 'best_trick' ? chip('best trick') : chip('run')}</td>
         <td class="mono r">${int(a.attempt_no)}</td>
-        <td>${a.made ? chip('hecho', 'good') : chip('fallo', 'bad')}</td>
+        <td>${a.made ? chip('landed', 'good') : chip('missed', 'bad')}</td>
         <td class="r mono">${dec(a.points)}</td>
-        <td>${(a.tricks ?? []).map((t) => chip(t.trick)).join(' ') || '<span class="dim">—</span>'}</td>
+        <td>${trickChips(a.tricks)}</td>
       </tr>`,
     )
     .join('');
 
   root.innerHTML = `
-    <p style="margin-bottom:14px"><a class="muted" href="#/atletas">← Todos los atletas</a></p>
+    <p style="margin-bottom:14px"><a class="muted" href="#/athletes">← All athletes</a></p>
     <div class="kpis">
-      <div class="kpi"><div class="label">Edad</div><div class="value">${p.age ?? '—'}</div><div class="sub">${esc(date(p.dob))}</div></div>
-      <div class="kpi"><div class="label">País</div><div class="value" style="font-size:1.1rem">${esc(p.country ?? '—')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
+      <div class="kpi"><div class="label">Age</div><div class="value">${p.age ?? '—'}</div><div class="sub">${esc(date(p.dob))}</div></div>
+      <div class="kpi"><div class="label">Country</div><div class="value" style="font-size:1.1rem">${esc(p.country ?? '—')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
       <div class="kpi"><div class="label">Stance</div><div class="value" style="font-size:1.1rem">${esc(p.stance ?? '—')}</div><div class="sub">${esc(p.sponsor ?? '')}</div></div>
-      <div class="kpi"><div class="label">Torneos</div><div class="value">${int(p.career?.contests)}</div><div class="sub">${int(p.career?.wins)} victorias</div></div>
-      <div class="kpi"><div class="label">Podios</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">${int(p.career?.seconds)} segundos · ${int(p.career?.thirds)} terceros</div></div>
-      <div class="kpi"><div class="label">Acierto</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} de ${int(c?.overall?.attempts)} intentos</div></div>
+      <div class="kpi"><div class="label">Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">${int(p.career?.wins)} wins</div></div>
+      <div class="kpi"><div class="label">Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">${int(p.career?.seconds)} seconds · ${int(p.career?.thirds)} thirds</div></div>
+      <div class="kpi"><div class="label">Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.attempts)} attempts</div></div>
     </div>
 
     <div class="grid grid-2">
       <section class="card">
-        <div class="card-head"><h3>Consistencia</h3><span class="hint">made = is_valid oficial</span></div>
-        <table><thead><tr><th>Modalidad</th><th class="r">Intentos</th><th class="r">Aterrizados</th><th class="r">Tasa</th></tr></thead><tbody>
+        <div class="card-head"><h3>Consistencia</h3><span class="hint">made = official is_valid</span></div>
+        <table><thead><tr><th>Format</th><th class="r">Attempts</th><th class="r">Landed</th><th class="r">Rate</th></tr></thead><tbody>
           ${(c?.by_mode ?? [])
             .map(
-              (r) => `<tr><td>${r.key === 'best_trick' ? 'Best trick' : 'Línea'}</td>
+              (r) => `<tr><td>${r.key === 'best_trick' ? 'Best trick' : 'Run'}</td>
               <td class="r mono">${int(r.attempts)}</td><td class="r mono">${int(r.landed)}</td>
               <td class="r" style="width:40%">${barCell(r.land_rate)}</td></tr>`,
             )
             .join('')}
         </tbody></table>
-        <div class="card-head" style="margin-top:18px"><h3>Por temporada</h3></div>
+        <div class="card-head" style="margin-top:18px"><h3>By season</h3></div>
         ${lineChart((c?.by_season ?? []).slice().reverse().map((r) => ({ label: r.key, value: r.land_rate })), { width: 520, height: 160 })}
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>Victorias</h3><span class="hint">${(p.wins ?? []).length}</span></div>
+        <div class="card-head"><h3>Wins</h3><span class="hint">${(p.wins ?? []).length}</span></div>
         ${(p.wins ?? []).length
           ? `<div class="list">${p.wins
               .map(
@@ -464,15 +469,15 @@ async function viewAtleta(root, id) {
                   <span class="tag accent mono">${dec(w.total)}</span></div>`,
               )
               .join('')}</div>`
-          : empty('Sin victorias registradas.')}
+          : empty('No wins recorded.')}
       </section>
     </div>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Intentos</h3><span class="hint">${int(rows.length)} más recientes</span></div>
+      <div class="card-head"><h3>Attempts</h3><span class="hint">${int(rows.length)} most recent</span></div>
       ${attemptRows
-        ? `<table><thead><tr><th>Año</th><th>Ronda</th><th>Modalidad</th><th class="r">Intento</th><th>Resultado</th><th class="r">Puntos</th><th>Trucos</th></tr></thead><tbody>${attemptRows}</tbody></table>`
-        : empty('Sin intentos.')}
+        ? `<table><thead><tr><th>Year</th><th>Round</th><th>Format</th><th class="r">Attempt</th><th>Result</th><th class="r">Points</th><th>Tricks</th></tr></thead><tbody>${attemptRows}</tbody></table>`
+        : empty('No attempts.')}
       <div id="attemptDetail"></div>
     </section>
   `;
@@ -488,11 +493,11 @@ async function viewAtleta(root, id) {
           ? attempt.scores
           : (await api(`/v1/attempts/${encodeURIComponent(tr.dataset.attempt)}/scores`)).data;
         box.innerHTML = `<div class="card" style="margin-top:12px;border-color:var(--line)">
-          <div class="card-head"><h3>Notas del intento</h3><span class="hint">${scores.length} jueces</span></div>
+          <div class="card-head"><h3>Attempt scores</h3><span class="hint">${scores.length} judges</span></div>
           <div class="filters" style="margin:0">
             ${scores
               .map(
-                (s) => `<span class="tag ${s.discarded ? 'bad' : 'good'}">${esc(s.judge)} · ${dec(s.score, 2)}${s.discarded ? ' · descartada' : ''}</span>`,
+                (s) => `<span class="tag ${s.discarded ? 'bad' : 'good'}">${esc(s.judge)} · ${dec(s.score, 2)}${s.discarded ? ' · discarded' : ''}</span>`,
               )
               .join('')}
           </div>
@@ -504,8 +509,8 @@ async function viewAtleta(root, id) {
   );
 }
 
-/* --------------------------- trucos --------------------------- */
-async function viewTrucos(root) {
+/* --------------------------- tricks --------------------------- */
+async function viewTricks(root) {
   root.innerHTML = loading();
   const obstacles = ['', 'ledge', 'rail', 'edge', 'gap', 'flat_or_gap', 'transition', 'manual_pad', 'flat'];
   const query = `/v1/tricks/leaderboard?min_n=${state.minN}&limit=100${state.obstacle ? `&obstacle=${state.obstacle}` : ''}`;
@@ -521,22 +526,22 @@ async function viewTrucos(root) {
   root.innerHTML = `
     <div class="filters">
       <select class="select" id="obstacle">
-        ${obstacles.map((o) => `<option value="${o}" ${state.obstacle === o ? 'selected' : ''}>${o || 'Todos los obstáculos'}</option>`).join('')}
+        ${obstacles.map((o) => `<option value="${o}" ${state.obstacle === o ? 'selected' : ''}>${o || 'All obstacles'}</option>`).join('')}
       </select>
       <select class="select" id="minN">
-        ${[2, 3, 5, 10].map((n) => `<option value="${n}" ${state.minN === n ? 'selected' : ''}>mínimo ${n} muestras</option>`).join('')}
+        ${[2, 3, 5, 10].map((n) => `<option value="${n}" ${state.minN === n ? 'selected' : ''}>min ${n} samples</option>`).join('')}
       </select>
       <select class="select" id="order">
-        <option value="land_rate" ${state.order === 'land_rate' ? 'selected' : ''}>Ordenar por tasa de acierto</option>
-        <option value="points" ${state.order === 'points' ? 'selected' : ''}>Ordenar por puntos</option>
-        <option value="n" ${state.order === 'n' ? 'selected' : ''}>Ordenar por muestras</option>
+        <option value="land_rate" ${state.order === 'land_rate' ? 'selected' : ''}>Sort by land rate</option>
+        <option value="points" ${state.order === 'points' ? 'selected' : ''}>Sort by points</option>
+        <option value="n" ${state.order === 'n' ? 'selected' : ''}>Sort by samples</option>
       </select>
     </div>
 
     <section class="card">
-      <div class="card-head"><h3>${int(sorted.length)} trucos</h3><span class="hint">nombres desde narración, confianza 0,30</span></div>
+      <div class="card-head"><h3>${int(sorted.length)} tricks</h3><span class="hint">names from commentary, confidence 0.30</span></div>
       ${sorted.length
-        ? `<table><thead><tr><th>Truco</th><th>Obstáculo</th><th class="r">n</th><th class="r">Hechos</th><th class="r">Fallos</th><th class="r">Acierto</th><th class="r">Puntos</th></tr></thead><tbody>
+        ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Missed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
           ${sorted
             .map(
               (t) => `<tr><td>${esc(t.trick)}</td><td>${chip(t.obstacle)}</td>
@@ -546,8 +551,8 @@ async function viewTrucos(root) {
             )
             .join('')}
         </tbody></table>`
-        : empty('Ningún truco cumple el filtro.')}
-      <p class="hint" style="margin-top:12px">Los puntos se calculan solo sobre intentos aterrizados; los fallos suelen puntuar 0.</p>
+        : empty('No trick matches the filter.')}
+      <p class="hint" style="margin-top:12px">Points are computed on landed attempts only; misses usually score 0.</p>
     </section>
   `;
 
@@ -556,8 +561,8 @@ async function viewTrucos(root) {
   $('#order', root).addEventListener('change', (e) => { state.order = e.target.value; render(); });
 }
 
-/* --------------------------- eventos --------------------------- */
-async function viewEventos(root, eventId) {
+/* --------------------------- events --------------------------- */
+async function viewEvents(root, eventId) {
   if (eventId) return viewEvento(root, eventId);
 
   root.innerHTML = loading();
@@ -567,24 +572,24 @@ async function viewEventos(root, eventId) {
 
   root.innerHTML = `
     <div class="filters">
-      <button class="chip" data-season="" aria-pressed="${state.season === null}">Todas</button>
+      <button class="chip" data-season="" aria-pressed="${state.season === null}">All</button>
       ${(seasons.data ?? [])
         .map((s) => `<button class="chip" data-season="${s.season}" aria-pressed="${state.season === s.season}">${s.season}</button>`)
         .join('')}
     </div>
     <section class="card">
-      <div class="card-head"><h3>${int(list.length)} eventos</h3><span class="hint">${int(all.length)} en total</span></div>
+      <div class="card-head"><h3>${int(list.length)} events</h3><span class="hint">${int(all.length)} in total</span></div>
       <div class="list">
         ${list
           .map(
-            (e) => `<a class="list-row" href="#/eventos/${encodeURIComponent(e.id)}">
+            (e) => `<a class="list-row" href="#/events/${encodeURIComponent(e.id)}">
               <span class="tag mono">${e.season}</span>
               <div class="grow"><div class="name">${esc(e.name)}</div>
               <div class="meta">${esc(e.city ?? '')}${e.country ? `, ${esc(e.country)}` : ''} · ${esc(date(e.starts_at))}</div></div>
-              <span class="tag">${int(e.athletes)} atletas</span>
+              <span class="tag">${int(e.athletes)} athletes</span>
             </a>`,
           )
-          .join('') || empty('Sin eventos para esa temporada.')}
+          .join('') || empty('No events for that season.')}
       </div>
     </section>
   `;
@@ -614,11 +619,11 @@ async function viewEvento(root, id) {
       return `<details class="card" data-contest="${esc(c.id)}" style="margin-bottom:10px">
         <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline">
           <span><b>${esc(c.name ?? c.id)}</b> ${chip(c.gender ?? '')}</span>
-          <span class="hint">${int(c.rounds)} rondas · ${int(top.length)} en top</span>
+          <span class="hint">${int(c.rounds)} rounds · ${int(top.length)} listed</span>
         </summary>
         <div style="margin-top:14px">
           ${top.length
-            ? `<table><thead><tr><th>#</th><th>Atleta</th><th class="r">Total</th><th>Ronda</th></tr></thead><tbody>
+            ? `<table><thead><tr><th>#</th><th>Athlete</th><th class="r">Total</th><th>Round</th></tr></thead><tbody>
                 ${top
                   .map(
                     (r) => `<tr><td class="mono">${r.rank ?? '—'}</td><td>${esc(r.full_name)}<span class="dim"> · ${esc(r.country ?? '')}</span></td>
@@ -626,9 +631,9 @@ async function viewEvento(root, id) {
                   )
                   .join('')}
               </tbody></table>`
-            : empty('Sin resultados.')}
+            : empty('No results.')}
           <div class="filters" style="margin-top:14px">
-            <button class="btn btn-sm" data-rounds="${esc(c.id)}">Ver rondas</button>
+            <button class="btn btn-sm" data-rounds="${esc(c.id)}">Ver rounds</button>
           </div>
           <div data-rounds-box="${esc(c.id)}"></div>
         </div>
@@ -637,15 +642,15 @@ async function viewEvento(root, id) {
     .join('');
 
   root.innerHTML = `
-    <p style="margin-bottom:14px"><a class="muted" href="#/eventos">← Todos los eventos</a></p>
+    <p style="margin-bottom:14px"><a class="muted" href="#/events">← All events</a></p>
     <div class="kpis">
-      <div class="kpi"><div class="label">Temporada</div><div class="value">${e.season}</div><div class="sub">${esc(e.series ?? '')}</div></div>
-      <div class="kpi"><div class="label">Sede</div><div class="value" style="font-size:1.05rem">${esc(e.city ?? '—')}</div><div class="sub">${esc(e.country ?? '')}</div></div>
-      <div class="kpi"><div class="label">Atletas</div><div class="value">${int(e.athletes)}</div><div class="sub">${int(contests.length)} competencias</div></div>
-      <div class="kpi"><div class="label">Total medio</div><div class="value">${dec(e.avg_total)}</div><div class="sub">mejor ${dec(e.best_total)}</div></div>
-      <div class="kpi"><div class="label">Inicio</div><div class="value" style="font-size:1rem">${esc(date(e.starts_at))}</div><div class="sub">${esc(date(e.ends_at))}</div></div>
+      <div class="kpi"><div class="label">Season</div><div class="value">${e.season}</div><div class="sub">${esc(e.series ?? '')}</div></div>
+      <div class="kpi"><div class="label">Venue</div><div class="value" style="font-size:1.05rem">${esc(e.city ?? '—')}</div><div class="sub">${esc(e.country ?? '')}</div></div>
+      <div class="kpi"><div class="label">Athletes</div><div class="value">${int(e.athletes)}</div><div class="sub">${int(contests.length)} competitions</div></div>
+      <div class="kpi"><div class="label">Average total</div><div class="value">${dec(e.avg_total)}</div><div class="sub">best ${dec(e.best_total)}</div></div>
+      <div class="kpi"><div class="label">Start</div><div class="value" style="font-size:1rem">${esc(date(e.starts_at))}</div><div class="sub">${esc(date(e.ends_at))}</div></div>
     </div>
-    ${contestBlocks || empty('Este evento no tiene competencias.')}
+    ${contestBlocks || empty('This event has no competitions.')}
   `;
 
   $$('[data-rounds]', root).forEach((btn) =>
@@ -655,12 +660,12 @@ async function viewEvento(root, id) {
       box.innerHTML = loading();
       try {
         const { data } = await api(`/v1/contests/${encodeURIComponent(contestId)}/rounds`);
-        box.innerHTML = `<table><thead><tr><th>Ronda</th><th class="r">Resultados</th><th class="r">Runs</th><th class="r">Corte</th><th></th></tr></thead><tbody>
+        box.innerHTML = `<table><thead><tr><th>Round</th><th class="r">Results</th><th class="r">Runs</th><th class="r">Cut</th><th></th></tr></thead><tbody>
           ${data
             .map(
               (r) => `<tr><td>${esc(r.name ?? r.id)}</td><td class="r mono">${int(r.results)}</td>
               <td class="r mono">${int(r.number_of_runs)}</td><td class="r mono">${r.cut ?? '—'}</td>
-              <td class="r"><button class="btn btn-sm" data-results="${esc(r.id)}">Resultados</button></td></tr>`,
+              <td class="r"><button class="btn btn-sm" data-results="${esc(r.id)}">Results</button></td></tr>`,
             )
             .join('')}
         </tbody></table>
@@ -671,17 +676,17 @@ async function viewEvento(root, id) {
             out.innerHTML = loading();
             const { data: rs } = await api(`/v1/rounds/${encodeURIComponent(b.dataset.results)}/results`).catch(() => ({ data: [] }));
             out.innerHTML = rs.length
-              ? `<table style="margin-top:10px"><thead><tr><th>#</th><th>Atleta</th><th class="r">Total</th><th class="r">Salida</th><th></th></tr></thead><tbody>
+              ? `<table style="margin-top:10px"><thead><tr><th>#</th><th>Athlete</th><th class="r">Total</th><th class="r">Start</th><th></th></tr></thead><tbody>
                   ${rs
                     .map(
                       (r) => `<tr><td class="mono">${r.rank ?? '—'}</td><td>${esc(r.full_name)}</td>
                       <td class="r mono">${dec(r.total)}</td><td class="r mono dim">${r.start_order ?? '—'}</td>
-                      <td class="r"><button class="btn btn-sm" data-attempts="${esc(r.id)}">Intentos</button></td></tr>`,
+                      <td class="r"><button class="btn btn-sm" data-attempts="${esc(r.id)}">Attempts</button></td></tr>`,
                     )
                     .join('')}
                   </tbody></table>
                   <div data-attempts-box></div>`
-              : empty('Sin resultados en esta ronda.');
+              : empty('No results in this round.');
 
             $$('[data-attempts]', out).forEach((ab) =>
               ab.addEventListener('click', async () => {
@@ -689,21 +694,21 @@ async function viewEvento(root, id) {
                 box2.innerHTML = loading();
                 const { data: attempts } = await api(`/v1/results/${encodeURIComponent(ab.dataset.attempts)}/attempts`).catch(() => ({ data: [] }));
                 box2.innerHTML = attempts.length
-                  ? `<table style="margin-top:10px"><thead><tr><th>Intento</th><th>Modalidad</th><th>Resultado</th><th class="r">Puntos</th><th>Jueces</th><th>Trucos</th></tr></thead><tbody>
+                  ? `<table style="margin-top:10px"><thead><tr><th>Attempt</th><th>Format</th><th>Result</th><th class="r">Points</th><th>Jueces</th><th>Tricks</th></tr></thead><tbody>
                       ${attempts
                         .map(
                           (a) => `<tr>
                             <td class="mono">${esc(a.label ?? a.seq)}</td>
-                            <td>${a.mode === 'best_trick' ? chip('best trick') : chip('línea')}</td>
-                            <td>${a.is_valid ? chip('hecho', 'good') : chip('fallo', 'bad')}</td>
+                            <td>${a.mode === 'best_trick' ? chip('best trick') : chip('run')}</td>
+                            <td>${a.is_valid ? chip('landed', 'good') : chip('missed', 'bad')}</td>
                             <td class="r mono">${dec(a.points)}</td>
                             <td class="mono dim">${(a.scores ?? []).map((s) => `${esc(s.judge)}:${dec(s.score, 1)}${s.discarded ? '×' : ''}`).join(' ') || '—'}</td>
-                            <td>${(a.tricks ?? []).map((t) => chip(t.trick)).join(' ') || '<span class="dim">—</span>'}</td>
+                            <td>${trickChips(a.tricks)}</td>
                           </tr>`,
                         )
                         .join('')}
                     </tbody></table>`
-                  : empty('Sin intentos.');
+                  : empty('No attempts.');
               }),
             );
           }),
@@ -715,7 +720,7 @@ async function viewEvento(root, id) {
   );
 }
 
-/* -------------------------- analítica -------------------------- */
+/* -------------------------- analytics -------------------------- */
 async function viewAnalitica(root) {
   root.innerHTML = loading();
   const recent = await api('/v1/events?limit=1').catch(() => null);
@@ -747,31 +752,31 @@ async function viewAnalitica(root) {
   root.innerHTML = `
     <div class="grid grid-2">
       <section class="card">
-        <div class="card-head"><h3>Efecto del orden de salida</h3><span class="hint">${int(o?.n)} observaciones</span></div>
+        <div class="card-head"><h3>Start-order effect</h3><span class="hint">${int(o?.n)} observations</span></div>
         ${o
           ? `<dl class="kv">
-              <div><dt>Corr. orden ↔ total</dt><dd>${dec(o.corr_order_total, 3)}</dd></div>
-              <div><dt>Corr. orden ↔ puesto</dt><dd>${dec(o.corr_order_rank, 3)}</dd></div>
-              <div><dt>Total 1.º–3.º</dt><dd>${dec(o.avg_first_three)}</dd></div>
-              <div><dt>Total resto</dt><dd>${dec(o.avg_rest)}</dd></div>
-              <div><dt>Puesto 1.º–3.º</dt><dd>${dec(o.rank_first_three)}</dd></div>
-              <div><dt>Puesto resto</dt><dd>${dec(o.rank_rest)}</dd></div>
+              <div><dt>Corr. order ↔ total</dt><dd>${dec(o.corr_order_total, 3)}</dd></div>
+              <div><dt>Corr. order ↔ rank</dt><dd>${dec(o.corr_order_rank, 3)}</dd></div>
+              <div><dt>Total 1st–3rd</dt><dd>${dec(o.avg_first_three)}</dd></div>
+              <div><dt>Total rest</dt><dd>${dec(o.avg_rest)}</dd></div>
+              <div><dt>Rank 1st–3rd</dt><dd>${dec(o.rank_first_three)}</dd></div>
+              <div><dt>Rank rest</dt><dd>${dec(o.rank_rest)}</dd></div>
             </dl>
-            <p class="hint" style="margin-top:12px">El orden se asigna, no se sortea. Los primeros salen con mejor puesto medio y menor puntaje: eso es siembra, no ventaja causal.</p>`
-          : empty('Sin datos de orden.')}
+            <p class="hint" style="margin-top:12px">Start order is assigned, not drawn. The first skaters post a better average rank with a lower score: that is seeding, not a causal advantage.</p>`
+          : empty('No order data.')}
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>Consistencia por temporada</h3><span class="hint">tasa de acierto</span></div>
+        <div class="card-head"><h3>Consistency by season</h3><span class="hint">tasa of acierto</span></div>
         ${lineChart(seasonSeries, { width: 560, height: 200 })}
       </section>
     </div>
 
     <div class="grid grid-2" style="margin-top:12px">
       <section class="card">
-        <div class="card-head"><h3>Patrocinadores</h3><span class="hint">asociación, no causa</span></div>
+        <div class="card-head"><h3>Sponsors</h3><span class="hint">association, not causation</span></div>
         ${(sponsors?.data ?? []).length
-          ? `<table><thead><tr><th>Marca</th><th class="r">Atletas</th><th class="r">Victorias</th><th class="r">Podios</th><th class="r">Puesto medio</th></tr></thead><tbody>
+          ? `<table><thead><tr><th>Brand</th><th class="r">Athletes</th><th class="r">Wins</th><th class="r">Podiums</th><th class="r">Average rank</th></tr></thead><tbody>
               ${sponsors.data
                 .map(
                   (s) => `<tr><td>${esc(s.sponsor)}</td><td class="r mono">${int(s.athletes)}</td>
@@ -779,15 +784,15 @@ async function viewAnalitica(root) {
                 )
                 .join('')}
             </tbody></table>`
-          : empty('Sin datos de patrocinio.')}
+          : empty('No sponsorship data.')}
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>Panel de jueces</h3><span class="hint">${esc(eventId ?? '')}</span></div>
+        <div class="card-head"><h3>Judges panel</h3><span class="hint">${esc(eventId ?? '')}</span></div>
         ${judgeRows
-          ? `<table><thead><tr><th>Juez</th><th class="r">Severidad</th><th class="r">SE</th><th class="r">Ajuste</th><th class="r">n</th></tr></thead><tbody>${judgeRows}</tbody></table>
-             <p class="hint" style="margin-top:12px">J1–J5 son posiciones, no personas estables entre eventos. No agregar cross-evento.</p>`
-          : empty('Sin panel para el evento más reciente.')}
+          ? `<table><thead><tr><th>Judge</th><th class="r">Severity</th><th class="r">SE</th><th class="r">Ajuste</th><th class="r">n</th></tr></thead><tbody>${judgeRows}</tbody></table>
+             <p class="hint" style="margin-top:12px">J1–J5 are slots, not stable people across events. Do not aggregate across events.</p>`
+          : empty('No panel for the latest event.')}
       </section>
     </div>
   `;
@@ -795,85 +800,85 @@ async function viewAnalitica(root) {
 
 /* ----------------------------- API ----------------------------- */
 const ENDPOINTS = [
-  ['GET', '/v1/meta', 'Cobertura, conteos y límites del corpus'],
-  ['GET', '/v1/seasons', 'Temporadas con número de eventos'],
-  ['GET', '/v1/events', 'Eventos, filtrable por limit y offset'],
-  ['GET', '/v1/events/{id}', 'Evento con sus competencias'],
-  ['GET', '/v1/events/{id}/results', 'Resultados por competencia y género'],
-  ['GET', '/v1/events/{id}/videos', 'Videos asociados con duración y capítulos'],
-  ['GET', '/v1/events/{id}/video-log', 'Trucos mencionados en la narración'],
-  ['GET', '/v1/contests/{id}/leaderboard', 'Clasificación de la competencia'],
-  ['GET', '/v1/contests/{id}/rounds', 'Rondas de la competencia'],
-  ['GET', '/v1/contests/{id}/prizes', 'Premios en dinero'],
-  ['GET', '/v1/rounds/{id}', 'Ronda con reglas y estado'],
-  ['GET', '/v1/rounds/{id}/entries', 'Inscripciones con orden, bib y seed'],
-  ['GET', '/v1/rounds/{id}/results', 'Resultados de la ronda'],
-  ['GET', '/v1/results/{id}', 'Resultado de un atleta en una ronda'],
-  ['GET', '/v1/results/{id}/attempts', 'Intentos con notas de juez y trucos'],
-  ['GET', '/v1/attempts/{id}/scores', 'Las cinco notas del intento'],
-  ['GET', '/v1/attempts/{id}/tricks', 'Truco, obstáculo, familia y si se hizo'],
-  ['GET', '/v1/athletes', 'Atletas paginados'],
-  ['GET', '/v1/athletes/{id}', 'Perfil con carrera y consistencia'],
-  ['GET', '/v1/athletes/{id}/results', 'Resultados del atleta'],
-  ['GET', '/v1/athletes/{id}/attempts', 'Intentos con trucos y resultado'],
-  ['GET', '/v1/athletes/{id}/consistency', 'Tasa de acierto por modalidad y temporada'],
-  ['GET', '/v1/athletes/{id}/metrics', 'Métricas calculadas del atleta'],
-  ['GET', '/v1/tricks/leaderboard', 'Trucos por acierto, puntos y obstáculo'],
-  ['GET', '/v1/metrics/rankings', 'Ranking Plackett-Luce por género'],
-  ['GET', '/v1/metrics/definitions', 'Definición de cada métrica'],
-  ['GET', '/v1/metrics', 'Valores de métricas'],
-  ['GET', '/v1/panels', 'Severidad y desacuerdo del panel'],
-  ['GET', '/v1/analytics/order-effect', 'Correlación entre orden de salida y resultado'],
-  ['GET', '/v1/analytics/sponsors', 'Victorias y podios por marca'],
-  ['GET', '/v1/analytics/consistency', 'Acierto global por modalidad e intento'],
-  ['GET', '/v1/videos/{id}', 'Metadatos del video'],
+  ['GET', '/v1/meta', 'Coverage, counts and corpus limits'],
+  ['GET', '/v1/seasons', 'Seasons with event counts'],
+  ['GET', '/v1/events', 'Events, paged with limit and offset'],
+  ['GET', '/v1/events/{id}', 'Event with its competitions'],
+  ['GET', '/v1/events/{id}/results', 'Results by competition and gender'],
+  ['GET', '/v1/events/{id}/videos', 'Linked videos with duration and chapters'],
+  ['GET', '/v1/events/{id}/video-log', 'Tricks mentioned in the commentary'],
+  ['GET', '/v1/contests/{id}/leaderboard', 'Competition standings'],
+  ['GET', '/v1/contests/{id}/rounds', 'Rounds of the competition'],
+  ['GET', '/v1/contests/{id}/prizes', 'Prize money'],
+  ['GET', '/v1/rounds/{id}', 'Round with rules and state'],
+  ['GET', '/v1/rounds/{id}/entries', 'Entries with order, bib and seed'],
+  ['GET', '/v1/rounds/{id}/results', 'Round results'],
+  ['GET', '/v1/results/{id}', 'One skater result in one round'],
+  ['GET', '/v1/results/{id}/attempts', 'Attempts with judge scores and tricks'],
+  ['GET', '/v1/attempts/{id}/scores', 'The five scores of one attempt'],
+  ['GET', '/v1/attempts/{id}/tricks', 'Trick, obstacle, family and whether it landed'],
+  ['GET', '/v1/athletes', 'Paged athletes'],
+  ['GET', '/v1/athletes/{id}', 'Profile with career and consistency'],
+  ['GET', '/v1/athletes/{id}/results', 'Athlete results'],
+  ['GET', '/v1/athletes/{id}/attempts', 'Attempts with tricks and outcome'],
+  ['GET', '/v1/athletes/{id}/consistency', 'Land rate by format and season'],
+  ['GET', '/v1/athletes/{id}/metrics', 'Computed metrics for the athlete'],
+  ['GET', '/v1/tricks/leaderboard', 'Tricks by land rate, points and obstacle'],
+  ['GET', '/v1/metrics/rankings', 'Plackett-Luce ranking by gender'],
+  ['GET', '/v1/metrics/definitions', 'Definition of every metric'],
+  ['GET', '/v1/metrics', 'Metric values'],
+  ['GET', '/v1/panels', 'Panel severity and disagreement'],
+  ['GET', '/v1/analytics/order-effect', 'Start order against outcome'],
+  ['GET', '/v1/analytics/sponsors', 'Wins and podiums by brand'],
+  ['GET', '/v1/analytics/consistency', 'Global land rate by format and attempt'],
+  ['GET', '/v1/videos/{id}', 'Video metadata'],
 ];
 
 const QUERIES = [
-  ['¿Quién aterriza más?', '/v1/athletes/{id}/consistency'],
-  ['¿Qué truco falla más?', '/v1/tricks/leaderboard?min_n=5'],
-  ['¿Cómo puntúa el panel?', '/v1/results/{id}/attempts'],
-  ['¿Qué se hizo en cada intento?', '/v1/attempts/{id}/tricks'],
-  ['¿Influye salir primero?', '/v1/analytics/order-effect'],
-  ['¿Cuánto gana cada marca?', '/v1/analytics/sponsors'],
+  ['Who lands the most?', '/v1/athletes/{id}/consistency'],
+  ['Which trick gets missed most?', '/v1/tricks/leaderboard?min_n=5'],
+  ['How does the panel score?', '/v1/results/{id}/attempts'],
+  ['What was done on each attempt?', '/v1/attempts/{id}/tricks'],
+  ['Does going first matter?', '/v1/analytics/order-effect'],
+  ['How much does each brand win?', '/v1/analytics/sponsors'],
 ];
 
 const FAQ = [
   [
-    '¿Por qué el tablero es gratis y la API de pago?',
-    'El tablero es la prueba: si el dato te sirve, lo integras con la API en vez de scrapear archivos. La API añade paginación, filtros, sincronización cada 6 horas y una respuesta estable para tu producto.',
+    'Why is the dashboard free and the API paid?',
+    'The dashboard is the proof: if the data is useful, you integrate it with the API instead of scraping files. The API adds pagination, filters, a sync every 6 hours and a stable response for your product.',
   ],
   [
-    '¿Cuántas llamadas gratis tengo?',
-    'Mil por día en el plan gratuito, sin tarjeta. El límite lo aplica RapidAPI y es diario: se reinicia a medianoche UTC.',
+    'How many free calls do I get?',
+    'One thousand per day on the free plan, no credit card. RapidAPI enforces the limit and it resets daily at midnight UTC.',
   ],
   [
-    '¿Cómo autentico una llamada?',
-    'Dos cabeceras: <code>x-rapidapi-key</code> con tu clave y <code>x-rapidapi-host: sls-sabermetrics.p.rapidapi.com</code>. Nada más.',
+    'How do I authenticate a call?',
+    'Two headers: <code>x-rapidapi-key</code> with your key and <code>x-rapidapi-host: sls-sabermetrics.p.rapidapi.com</code>. Nothing else.',
   ],
   [
-    '¿Los trucos son oficiales?',
-    'No. Los nombres vienen de alinear la narración del video con el intento, con <code>confidence 0.30</code> y método <code>transcript_order</code>. Los resultados, intentos y notas de juez sí son de la fuente oficial.',
+    'Are the tricks official?',
+    'No. Names come from aligning the video commentary with the attempt, at <code>confidence 0.30</code> and method <code>transcript_order</code>. Results, attempts and judge scores do come from the official source.',
   ],
   [
-    '¿Qué significa "intento" frente a "fallo"?',
-    'Un intento es un tiro. <code>made</code> y <code>missed</code> salen de <code>is_valid</code> de la fuente. En una línea, una caída invalida el intento completo aunque se hicieran trucos antes.',
+    'What is an attempt versus a miss?',
+    'An attempt is one try. <code>made</code> and <code>missed</code> come from the source <code>is_valid</code>. In a run, a fall invalidates the whole attempt even if tricks were landed before it.',
   ],
   [
-    '¿Por qué faltan eventos?',
-    'La cobertura es 2018–2026 en datos atómicos. 2010–2017 y 2020 son solo podios. <code>/v1/meta</code> declara la cobertura exacta y los campos ausentes.',
+    'Why are some events missing?',
+    'Coverage is 2018–2026 in atomic data. 2010–2017 and 2020 are podiums only. <code>/v1/meta</code> declares the exact coverage and the missing fields.',
   ],
   [
-    '¿Puedo usar los datos comercialmente?',
-    'Los resultados son datos deportivos de la fuente oficial. Los nombres de truco son inferencia nuestra. Revisa los términos de RapidAPI y cita la fuente.',
+    'Can I use the data commercially?',
+    'Results are sports data from the official source. Trick names are our inference. Check the RapidAPI terms and credit the source.',
   ],
   [
-    '¿Hay límite de páginas?',
-    'Sí: <code>limit</code> máximo 100 y <code>offset</code> para paginar. Cada página es una llamada.',
+    'Is there a page limit?',
+    'Yes: <code>limit</code> is capped at 100 and <code>offset</code> pages through the data. Each page is one call.',
   ],
   [
-    '¿Los ratings son definitivos?',
-    'No. Son Plackett-Luce separados por género, con contracción y bootstrap. Siguen marcados como experimentales hasta pasar el backtest de 2026.',
+    'Are the ratings final?',
+    'No. They are gender-separated Plackett-Luce with shrinkage and bootstrap. They stay marked experimental until the 2026 backtest passes.',
   ],
 ];
 
@@ -881,20 +886,20 @@ function viewApi(root) {
   root.innerHTML = `
     <div class="grid grid-2">
       <section class="card">
-        <div class="card-head"><h3>Empezar</h3><span class="hint">1.000 llamadas gratis al día</span></div>
+        <div class="card-head"><h3>Get started</h3><span class="hint">1,000 free calls per day</span></div>
         <p class="muted" style="font-size:.86rem;margin-bottom:12px">
-          Suscríbete al plan gratuito en RapidAPI, copia tu clave y haz la primera llamada.
+          Subscribe to the free plan on RapidAPI, copy your key and make the first call.
         </p>
         <pre class="mono" style="background:var(--surface-2);padding:14px;border-radius:9px;overflow:auto;font-size:.76rem;line-height:1.7">curl "https://sls-sabermetrics.p.rapidapi.com/v1/meta" \\
-  -H "x-rapidapi-key: TU_CLAVE" \\
+  -H "x-rapidapi-key: YOUR_KEY" \\
   -H "x-rapidapi-host: sls-sabermetrics.p.rapidapi.com"</pre>
         <p style="margin-top:14px">
-          <a class="btn btn-primary" href="${RAPIDAPI_URL}" target="_blank" rel="noopener">Abrir en RapidAPI</a>
+          <a class="btn btn-primary" href="${RAPIDAPI_URL}" target="_blank" rel="noopener">Open on RapidAPI</a>
         </p>
       </section>
 
       <section class="card">
-        <div class="card-head"><h3>Formato de respuesta</h3></div>
+        <div class="card-head"><h3>Response format</h3></div>
         <pre class="mono" style="background:var(--surface-2);padding:14px;border-radius:9px;overflow:auto;font-size:.76rem;line-height:1.7">{
   "data": { },
   "meta": {
@@ -903,13 +908,13 @@ function viewApi(root) {
   }
 }</pre>
         <p class="hint" style="margin-top:12px">
-          Todos los errores usan <code>application/problem+json</code> con <code>title</code>, <code>status</code> y <code>detail</code>.
+          All errors use <code>application/problem+json</code> with <code>title</code>, <code>status</code> and <code>detail</code>.
         </p>
       </section>
     </div>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Endpoints</h3><span class="hint">${ENDPOINTS.length} rutas</span></div>
+      <div class="card-head"><h3>Endpoints</h3><span class="hint">${ENDPOINTS.length} routes</span></div>
       <div class="endpoint-list">
         ${ENDPOINTS.map(
           ([verb, path, desc]) => `<div class="endpoint"><span class="verb">${verb}</span><span class="path">${esc(path)}</span><span class="desc">${esc(desc)}</span></div>`,
@@ -918,7 +923,7 @@ function viewApi(root) {
     </section>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Preguntas frecuentes</h3></div>
+      <div class="card-head"><h3>Frequently asked questions</h3></div>
       <div class="faq">
         ${FAQ.map(([q, a], i) => `<details ${i === 0 ? 'open' : ''}><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}
       </div>
@@ -928,22 +933,22 @@ function viewApi(root) {
 
 /* ---------------------------- router --------------------------- */
 const ROUTES = [
-  ['resumen', 'Resumen', viewResumen],
-  ['atletas', 'Atletas', viewAtletas],
-  ['trucos', 'Trucos', viewTrucos],
-  ['eventos', 'Eventos', viewEventos],
-  ['analitica', 'Analítica', viewAnalitica],
+  ['resumen', 'Overview', viewResumen],
+  ['athletes', 'Athletes', viewAthletes],
+  ['tricks', 'Tricks', viewTricks],
+  ['events', 'Events', viewEvents],
+  ['analitica', 'Analytics', viewAnalitica],
   ['api', 'API', viewApi],
 ];
 
 const TITLES = Object.fromEntries(ROUTES.map(([key, label]) => [key, label]));
 const SUBTITLES = {
-  resumen: 'Estado del corpus, ranking y consistencia global.',
-  atletas: 'Perfil, carrera y tasa de acierto por atleta.',
-  trucos: 'Acierto y puntos por truco y obstáculo.',
-  eventos: 'Temporadas, competencias, rondas e intentos.',
-  analitica: 'Orden de salida, panel de jueces y patrocinios.',
-  api: 'Catálogo de rutas y guía del free tier.',
+  resumen: 'Corpus status, ranking and global consistency.',
+  athletes: 'Profile, career and land rate per athlete.',
+  tricks: 'Land rate and points per trick and obstacle.',
+  events: 'Seasons, competitions, rounds and attempts.',
+  analitica: 'Start order, judge panel and sponsorships.',
+  api: 'Route catalogue and free-tier guide.',
 };
 
 let currentView = null;
@@ -973,16 +978,16 @@ async function render() {
     await route[2](root, rest.join('/') || undefined);
     $('#dashMeta').textContent = hasKey()
       ? `api · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
-      : `datos al ${date(corpusAsOf)}`;
+      : `data as of ${date(corpusAsOf)}`;
   } catch (err) {
     if (err?.locked) {
       root.innerHTML = `<section class="card" style="text-align:center;padding:44px 24px">
         <h3 style="font-size:1.1rem">${esc(err.message)}</h3>
         <p class="muted" style="margin:10px 0 20px;font-size:.86rem">
-          El tablero sirve el corpus completo desde archivos estáticos. Este recurso no está
-          en la copia publicada; la API lo entrega al instante.
+          The dashboard serves the full corpus from static files. This resource is not
+          in the published snapshot; the API delivers it instantly.
         </p>
-        <a class="btn btn-primary" href="${RAPIDAPI_URL}" target="_blank" rel="noopener">Ver la API</a>
+        <a class="btn btn-primary" href="${RAPIDAPI_URL}" target="_blank" rel="noopener">See the API</a>
       </section>`;
       return;
     }
@@ -990,7 +995,7 @@ async function render() {
   }
 }
 
-/* ----------------------------- arranque ------------------------ */
+/* ----------------------------- boot ------------------------ */
 function showLanding() {
   demoMode = false;
   $('#landing').hidden = false;
@@ -999,7 +1004,7 @@ function showLanding() {
   $('#nav').hidden = true;
   $('#logoutBtn').hidden = true;
   $('#loginBtn').hidden = false;
-  $('#loginBtn').textContent = 'Cargar clave';
+  $('#loginBtn').textContent = 'Load key';
 }
 
 function showDash() {
@@ -1007,7 +1012,7 @@ function showDash() {
   $('#dash').hidden = false;
   $('#logoutBtn').hidden = demoMode;
   $('#loginBtn').hidden = false;
-  $('#loginBtn').textContent = demoMode ? 'Cargar clave' : 'Mi clave';
+  $('#loginBtn').textContent = demoMode ? 'Load key' : 'My key';
   $('#demoBanner').hidden = !demoMode;
   if (demoMode) {
     $('#demoDate').textContent = date(corpusAsOf);
@@ -1037,8 +1042,8 @@ function buildLandingLists() {
     $('#endpointList').innerHTML =
       list
         .map(([verb, path, desc]) => `<div class="endpoint"><span class="verb">${verb}</span><span class="path">${esc(path)}</span><span class="desc">${esc(desc)}</span></div>`)
-        .join('') || empty('Ninguna ruta coincide.');
-    $('#endpointCount').textContent = `${list.length} de ${ENDPOINTS.length}`;
+        .join('') || empty('No route matches.');
+    $('#endpointCount').textContent = `${list.length} of ${ENDPOINTS.length}`;
   };
   renderEndpoints();
   $('#endpointFilter').addEventListener('input', (e) => renderEndpoints(e.target.value));
@@ -1073,7 +1078,7 @@ function setupKeyDialog() {
       const res = await fetch(`${BASE}/v1/meta`, {
         headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': HOST },
       });
-      if (!res.ok) throw new Error(`RapidAPI respondió ${res.status}`);
+      if (!res.ok) throw new Error(`RapidAPI responded ${res.status}`);
       localStorage.setItem(KEY_STORE, key);
       cache.clear();
       athleteIndex = null;
@@ -1081,7 +1086,7 @@ function setupKeyDialog() {
       dialog.close();
       showDash();
     } catch (err) {
-      error.textContent = `No se pudo validar la clave: ${err.message}`;
+      error.textContent = `Could not validate the key: ${err.message}`;
       error.hidden = false;
     }
   });
