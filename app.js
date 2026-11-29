@@ -21,12 +21,127 @@ const date = (v) => (v ? String(v).slice(0, 10) : '—');
 
 /* ---------------------------- API ---------------------------- */
 const cache = new Map();
+let demoMode = false;
+let demo = null;
+
+const demoOnly = () =>
+  Object.assign(new Error('Esta parte del corpus necesita tu clave de RapidAPI.'), { demo: true });
+
+async function loadDemo() {
+  if (demo) return demo;
+  const res = await fetch('data/demo.json', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('La muestra de datos no está disponible.');
+  demo = await res.json();
+  return demo;
+}
+
+/** Traduce una ruta de la API a la muestra congelada. */
+function demoApi(path) {
+  const d = demo;
+  const [rawPath, query = ''] = path.split('?');
+  const q = new URLSearchParams(query);
+  const seg = rawPath.replace(/^\/v1\//, '').split('/');
+  const pack = (data, meta = {}) => ({ data, meta: { as_of: d.as_of, demo: true, ...meta } });
+  const num = (key, fallback) => Number(q.get(key) ?? fallback);
+
+  if (rawPath === '/v1/meta') return pack(d.meta);
+  if (rawPath === '/v1/seasons') return pack(d.seasons, { count: d.seasons.length });
+  if (rawPath === '/v1/analytics/consistency') return pack(d.consistency);
+  if (rawPath === '/v1/analytics/order-effect') return pack(d.order_effect);
+  if (rawPath === '/v1/analytics/sponsors') return pack(d.sponsors.slice(0, num('limit', 25)));
+  if (rawPath === '/v1/panels') {
+    if (!d.panels) throw demoOnly();
+    return pack(d.panels);
+  }
+
+  if (rawPath === '/v1/tricks/leaderboard') {
+    const minN = num('min_n', 3);
+    const obstacle = q.get('obstacle');
+    const rows = d.tricks
+      .filter((t) => t.n >= minN && (!obstacle || t.obstacle === obstacle))
+      .slice(0, num('limit', 50));
+    if (!rows.length) throw demoOnly();
+    return pack(rows, { count: rows.length });
+  }
+
+  if (rawPath === '/v1/metrics/rankings') {
+    const gender = q.get('gender') === 'women' ? 'women' : 'men';
+    const rows = d.rankings[gender].slice(0, num('limit', 50));
+    return pack(rows, { count: rows.length, gender });
+  }
+
+  if (rawPath === '/v1/events') {
+    const limit = num('limit', 50);
+    const offset = num('offset', 0);
+    return pack(d.events.slice(offset, offset + limit), { count: limit, offset });
+  }
+
+  if (rawPath === '/v1/athletes') {
+    const limit = num('limit', 50);
+    const offset = num('offset', 0);
+    const slice = d.athletes
+      .slice(offset, offset + limit)
+      .map((a) => ({ ...a, source_records: null, dob: null }));
+    if (!slice.length) throw demoOnly();
+    return pack(slice, { count: slice.length, offset });
+  }
+
+  if (seg[0] === 'athletes') {
+    const profile = d.profiles[decodeURIComponent(seg[1] ?? '')];
+    if (!profile) throw demoOnly();
+    if (seg[2] === 'consistency') return pack(profile.consistency);
+    if (seg[2] === 'attempts') return pack(profile.attempts, { count: profile.attempts.length });
+    return pack(profile.profile);
+  }
+
+  if (seg[0] === 'events') {
+    if (decodeURIComponent(seg[1] ?? '') !== d.sample_event) throw demoOnly();
+    if (seg[2] === 'results') {
+      return pack(d.event_detail.results, { count: d.event_detail.results.length });
+    }
+    return pack(d.event_detail.event);
+  }
+
+  if (seg[0] === 'contests' && seg[2] === 'rounds') {
+    const contest = d.event_detail.contests[decodeURIComponent(seg[1] ?? '')];
+    if (!contest) throw demoOnly();
+    return pack(contest.rounds, { count: contest.rounds.length });
+  }
+
+  if (seg[0] === 'rounds' && seg[2] === 'results') {
+    const id = decodeURIComponent(seg[1] ?? '');
+    for (const contest of Object.values(d.event_detail.contests)) {
+      if (contest.round_results[id]) return pack(contest.round_results[id], { count: contest.round_results[id].length });
+    }
+    throw demoOnly();
+  }
+
+  if (seg[0] === 'results' && seg[2] === 'attempts') {
+    const id = decodeURIComponent(seg[1] ?? '');
+    for (const contest of Object.values(d.event_detail.contests)) {
+      if (contest.attempts[id]) return pack(contest.attempts[id], { count: contest.attempts[id].length });
+    }
+    throw demoOnly();
+  }
+
+  if (seg[0] === 'attempts' && seg[2] === 'scores') {
+    const scores = d.event_detail.scores[decodeURIComponent(seg[1] ?? '')];
+    if (!scores) throw demoOnly();
+    return pack(scores, { count: scores.length });
+  }
+
+  throw demoOnly();
+}
 
 async function api(path, ttl = TTL) {
+  if (!hasKey()) {
+    await loadDemo();
+    return demoApi(path);
+  }
+
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < ttl) return hit.data;
   const key = localStorage.getItem(KEY_STORE);
-  if (!key) throw new Error('Sin clave. Carga tu clave de RapidAPI.');
 
   const res = await fetch(BASE + path, {
     headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': HOST },
@@ -826,26 +941,52 @@ async function render() {
     await route[2](root, rest.join('/') || undefined);
     $('#dashMeta').textContent = `as of ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
   } catch (err) {
+    if (err?.demo) {
+      root.innerHTML = `<section class="card" style="text-align:center;padding:44px 24px">
+        <h3 style="font-size:1.1rem">${esc(err.message)}</h3>
+        <p class="muted" style="margin:10px 0 20px;font-size:.86rem">
+          La muestra incluye agregados del corpus completo, un evento navegable y cuatro perfiles.
+          Con tu clave ves los 44 eventos, los 330 atletas y todos los intentos.
+        </p>
+        <button class="btn btn-primary" data-open-key>Cargar mi clave</button>
+      </section>`;
+      $$('[data-open-key]', root).forEach((btn) => btn.addEventListener('click', () => openKeyDialog()));
+      return;
+    }
     root.innerHTML = errorBox(err.message ?? String(err));
   }
 }
 
 /* ----------------------------- arranque ------------------------ */
 function showLanding() {
+  demoMode = false;
   $('#landing').hidden = false;
   $('#dash').hidden = true;
+  $('#demoBanner').hidden = true;
   $('#nav').hidden = true;
   $('#logoutBtn').hidden = true;
   $('#loginBtn').hidden = false;
+  $('#loginBtn').textContent = 'Cargar clave';
 }
 
 function showDash() {
   $('#landing').hidden = true;
   $('#dash').hidden = false;
-  $('#logoutBtn').hidden = false;
-  $('#loginBtn').hidden = true;
+  $('#logoutBtn').hidden = demoMode;
+  $('#loginBtn').hidden = false;
+  $('#loginBtn').textContent = demoMode ? 'Cargar clave' : 'Mi clave';
+  $('#demoBanner').hidden = !demoMode;
+  if (demoMode) {
+    $('#demoDate').textContent = date(demo?.as_of);
+  }
   if (!location.hash || location.hash === '#/') location.hash = '#/resumen';
   render();
+}
+
+async function showDemo() {
+  demoMode = true;
+  await loadDemo();
+  showDash();
 }
 
 function buildLandingLists() {
@@ -870,19 +1011,23 @@ function buildLandingLists() {
   $('#endpointFilter').addEventListener('input', (e) => renderEndpoints(e.target.value));
 }
 
+let openKeyDialog = () => {};
+
 function setupKeyDialog() {
   const dialog = $('#keyDialog');
   const form = $('#keyForm');
   const input = $('#keyInput');
   const error = $('#keyError');
 
+  openKeyDialog = () => {
+    error.hidden = true;
+    input.value = '';
+    dialog.showModal();
+    input.focus();
+  };
+
   $$('[data-open-key], #loginBtn').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      error.hidden = true;
-      input.value = '';
-      dialog.showModal();
-      input.focus();
-    }),
+    btn.addEventListener('click', () => openKeyDialog()),
   );
 
   form.addEventListener('submit', async (event) => {
@@ -899,6 +1044,7 @@ function setupKeyDialog() {
       localStorage.setItem(KEY_STORE, key);
       cache.clear();
       athleteIndex = null;
+      demoMode = false;
       dialog.close();
       showDash();
     } catch (err) {
@@ -911,6 +1057,7 @@ function setupKeyDialog() {
     localStorage.removeItem(KEY_STORE);
     cache.clear();
     athleteIndex = null;
+    demoMode = false;
     location.hash = '';
     showLanding();
   });
@@ -919,11 +1066,26 @@ function setupKeyDialog() {
 function boot() {
   buildLandingLists();
   setupKeyDialog();
+
+  $$('[data-demo]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await showDemo();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }),
+  );
+
   window.addEventListener('hashchange', () => {
-    if (hasKey()) render();
+    if (hasKey() || demoMode) render();
   });
 
   if (hasKey()) showDash();
+  else if (new URLSearchParams(location.search).has('demo')) showDemo().catch(() => showLanding());
   else showLanding();
 }
 
