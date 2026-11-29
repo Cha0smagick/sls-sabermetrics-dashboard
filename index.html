@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLS Sabermetrics — datos de Street League, intento por intento</title>
+<meta name="description" content="API de datos de Street League Skateboarding: resultados oficiales, notas de juez, intentos, trucos por intento, consistencia y ratings. Free tier de 1.000 llamadas al día.">
+<meta name="theme-color" content="#0A0B0D">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230A0B0D'/><path d='M8 24 16 8l8 16' stroke='%23FF5A1F' stroke-width='3' fill='none' stroke-linejoin='round'/></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="Inicio">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 25 16 7l10 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+    <span class="brand-text">SLS <b>Sabermetrics</b></span>
+  </a>
+  <nav class="nav" id="nav" aria-label="Secciones" hidden></nav>
+  <div class="topbar-actions">
+    <button class="btn btn-ghost" id="loginBtn" type="button">Cargar clave</button>
+    <button class="btn btn-ghost" id="logoutBtn" type="button" hidden>Cerrar sesión</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LANDING (sin clave) ============ -->
+  <section id="landing">
+
+    <section class="hero">
+      <p class="eyebrow">Street League Skateboarding · datos crudos + sabermetría</p>
+      <h1>Los datos que la<br><em>narración no cuenta.</em></h1>
+      <p class="lede">
+        Cada intento de cada ronda de Street League, con sus notas de juez, su sección
+        —línea o best trick—, si se aterrizó o se falló, y qué truco se hizo en él.
+        Datos atómicos, más las métricas que se derivan de ellos.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">
+          Probar en RapidAPI
+        </a>
+        <button class="btn" type="button" data-open-key>Ver el tablero</button>
+      </div>
+      <p class="micro">Free tier: 1.000 llamadas al día. Sin tarjeta.</p>
+    </section>
+
+    <section class="strip" aria-label="Qué hay dentro">
+      <article class="strip-item">
+        <h3>Resultados oficiales</h3>
+        <p>Eventos, competencias por género, rondas, heats, entradas con orden de salida, seed y bib, y resultados con puntaje contado.</p>
+      </article>
+      <article class="strip-item">
+        <h3>Intentos, no totales</h3>
+        <p>Cada run y cada best trick por separado, con puntos, si es válido, si cuenta, si es descarte y si es penalización.</p>
+      </article>
+      <article class="strip-item">
+        <h3>Notas de juez</h3>
+        <p>Las cinco planillas por intento, con la nota descartada marcada. De ahí salen severidad y desacuerdo del panel.</p>
+      </article>
+      <article class="strip-item">
+        <h3>Trucos por intento</h3>
+        <p>Qué truco se hizo en cada intento, si fue combinación, en qué obstáculo y de qué familia. Con la confianza declarada.</p>
+      </article>
+      <article class="strip-item">
+        <h3>Consistencia</h3>
+        <p>Tasa de acierto por skater, por modalidad y por número de intento. Sirve para separar talento de regularidad.</p>
+      </article>
+      <article class="strip-item">
+        <h3>Ratings</h3>
+        <p>Plackett-Luce por género con contracción y bootstrap, más el detalle de cada competencia.</p>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Qué puedes preguntar</h2>
+        <p class="section-sub">Cada fila es una llamada real a la API.</p>
+      </div>
+      <div class="queries" id="queries"></div>
+    </section>
+
+    <section class="section" id="endpoints-section">
+      <div class="section-head">
+        <h2>Endpoints</h2>
+        <p class="section-sub">
+          Base: <code>https://sls-sabermetrics.p.rapidapi.com</code> · cabeceras
+          <code>x-rapidapi-key</code> y <code>x-rapidapi-host</code>.
+        </p>
+      </div>
+      <div class="endpoint-tools">
+        <input class="input" id="endpointFilter" type="search" placeholder="Filtrar por ruta o descripción" aria-label="Filtrar endpoints">
+        <span class="mono muted" id="endpointCount"></span>
+      </div>
+      <div class="endpoint-list" id="endpointList"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Preguntas frecuentes</h2>
+      </div>
+      <div class="faq" id="faq"></div>
+    </section>
+
+    <section class="cta-final">
+      <h2>Empieza con 1.000 llamadas gratis al día</h2>
+      <p>Sin tarjeta. La misma base de datos que ves en el tablero.</p>
+      <a class="btn btn-primary" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Abrir en RapidAPI</a>
+    </section>
+
+  </section>
+
+  <!-- ============ TABLERO (con clave) ============ -->
+  <section id="dash" hidden>
+    <div class="dash-head">
+      <div class="dash-title">
+        <h1 id="viewTitle">Resumen</h1>
+        <p class="muted" id="viewSub"></p>
+      </div>
+      <div class="dash-meta mono" id="dashMeta"></div>
+    </div>
+    <div id="view" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>
+    Datos de resultados: RAW MOTION / Street League. Trucos: alineación de narración con confianza declarada,
+    no etiquetado oficial. Este tablero no está afiliado a Street League.
+  </p>
+</footer>
+
+<dialog id="keyDialog">
+  <form method="dialog" class="key-form" id="keyForm">
+    <h2>Clave de RapidAPI</h2>
+    <p class="muted">
+      Se guarda solo en este navegador. No se envía a ningún servidor nuestro.
+      La encuentras en tu <a href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">app de RapidAPI</a>.
+    </p>
+    <label class="field">
+      <span>X-RapidAPI-Key</span>
+      <input class="input" id="keyInput" type="password" autocomplete="off" spellcheck="false" required>
+    </label>
+    <p class="error" id="keyError" hidden></p>
+    <div class="key-actions">
+      <button class="btn" value="cancel" type="submit" formnovalidate>Cancelar</button>
+      <button class="btn btn-primary" value="save" type="submit">Cargar</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
