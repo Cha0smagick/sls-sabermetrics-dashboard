@@ -6,47 +6,60 @@ trucos por intento, consistencia y ratings.
 
 Sitio: **https://cha0smagick.github.io/sls-sabermetrics-dashboard/**
 
+## El modelo
+
+El dato está abierto en el tablero. Lo que se vende es la API: la misma
+información servida al instante, paginada, con filtros y sincronizada cada 6 horas.
+
+| En el tablero | Con la API |
+|---|---|
+| Corpus completo en JSON estático | Mismas cifras, servidas por petición |
+| Foto fija de una fecha | Frescura cada 6 horas |
+| Descarga manual del archivo | Paginación, filtros y soporte |
+
+Las transcripciones de video **no** se publican aquí: son el diferencial del producto.
+
 ## Qué hay aquí
 
-Solo el cliente estático. No hay backend, ni esquema de base de datos, ni claves.
+Cliente estático y datos. Sin backend, sin esquema, sin claves.
 
-| Archivo | Contenido |
+| Ruta | Contenido |
 |---|---|
 | `index.html` | Landing, catálogo de endpoints y FAQ |
 | `styles.css` | Tokens y componentes |
-| `app.js` | Cliente de la API, router y vistas |
-| `check.mjs` | Autochequeo: ids del DOM y rutas de la API |
+| `app.js` | Cliente, router y vistas; lee `data/` |
+| `data/index.json` | Índice: competencia, ronda y resultado → evento |
+| `data/events/<id>.json` | Evento con rondas, resultados, intentos y notas |
+| `data/athletes/<id>.json` | Perfil, consistencia e intentos con trucos |
+| `check.mjs` | Autochequeo de ids del DOM y rutas de la API |
 
-Sin dependencias, sin build. Se sirve tal cual desde GitHub Pages.
+## La clave (opcional)
 
-## La clave
+Sin clave el tablero funciona con los archivos de `data/`. Si pegas una clave de
+RapidAPI, cambia a datos en vivo: filtros del servidor, corpus recién sincronizado
+y paginación. La clave se valida contra `/v1/meta` y se guarda solo en tu navegador.
 
-La landing, los endpoints y el FAQ se ven sin clave. Las vistas con datos piden
-una clave de RapidAPI, la validan contra `/v1/meta` y la guardan en
-`localStorage` de ese navegador. Nunca se escribe en el repositorio ni viaja a
-un servidor nuestro: va directa a RapidAPI.
+## Regenerar los datos
 
-Para borrarla: botón «Cerrar sesión».
+Desde el repositorio privado de la API:
+
+```bash
+RAPIDAPI_PROXY_SECRET=... node scripts/export-static.mjs ../sls-dashboard
+```
+
+Es reanudable: omite lo que ya existe. Con `--fresh` empieza de cero.
 
 ## Local
 
 ```bash
 python -m http.server 8080
 # http://localhost:8080
+# http://localhost:8080/?demo=1  abre el tablero directamente
 ```
-
-## Autochequeo
-
-```bash
-node check.mjs
-```
-
-Verifica que cada `#id` usado por el script exista y que cada llamada apunte a
-una ruta real de la API.
 
 ## Límites y honestidad
 
-- 1.000 llamadas al día en el plan gratuito; el tablero cachea 10 minutos.
+- 1.000 llamadas al día en la API, plan gratuito.
 - Los resultados, intentos y notas de juez vienen de la fuente oficial.
 - Los nombres de truco son alineación de narración con `confidence 0.30`, no
   etiquetado oficial. El tablero lo dice en cada vista.

@@ -79,8 +79,37 @@
       <div class="queries" id="queries"></div>
     </section>
 
-    <section class="section" id="endpoints-section">
+    <section class="section">
       <div class="section-head">
+        <h2>El dato es gratis. La API es para integrarlo.</h2>
+        <p class="section-sub">Sin trampa: el tablero muestra el corpus completo, no una muestra recortada.</p>
+      </div>
+      <div class="grid grid-2">
+        <article class="card">
+          <div class="card-head"><h3>En este tablero</h3><span class="hint">sin clave</span></div>
+          <ul class="ticks">
+            <li>Los 44 eventos, 83 competencias y 2.369 resultados</li>
+            <li>Los 12.915 intentos con notas de juez y trucos</li>
+            <li>Rankings, consistencia y leaderboard de trucos</li>
+            <li>Descarga manual: es un JSON estático, sin paginación</li>
+            <li>Foto fija: se regenera cuando se publica una nueva versión</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>Con la API</h3><span class="hint">desde 9,99 $/mes</span></div>
+          <ul class="ticks">
+            <li>Las mismas cifras, servidas al instante y paginadas</li>
+            <li>Filtros por temporada, género, obstáculo y mínimo de muestras</li>
+            <li>Datos frescos: se sincroniza cada 6 horas</li>
+            <li>Integración en tu producto, sin scrapear HTML ni JSON</li>
+            <li>1.000 llamadas al día gratis para probar</li>
+          </ul>
+          <p style="margin-top:16px"><a class="btn" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Ver planes</a></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="endpoints-section">      <div class="section-head">
         <h2>Endpoints</h2>
         <p class="section-sub">
           Base: <code>https://sls-sabermetrics.p.rapidapi.com</code> · cabeceras
@@ -112,8 +141,8 @@
   <!-- ============ TABLERO (demo o con clave) ============ -->
   <section id="dash" hidden>
     <div class="demo-banner" id="demoBanner" hidden>
-      <span><b>Muestra de datos reales</b> congelada al <span id="demoDate"></span>. Agregados del corpus completo, un evento navegable y cuatro perfiles.</span>
-      <button class="btn btn-sm" type="button" data-open-key>Cargar mi clave para todo</button>
+      <span><b>Datos abiertos</b> · corpus completo al <span id="demoDate"></span>, sin clave. La API es para integrarlos.</span>
+      <a class="btn btn-sm" href="https://rapidapi.com/Cha0smagick/api/sls-sabermetrics" target="_blank" rel="noopener">Ver la API</a>
     </div>
     <div class="dash-head">
       <div class="dash-title">

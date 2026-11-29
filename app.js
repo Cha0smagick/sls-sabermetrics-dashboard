@@ -22,122 +22,146 @@ const date = (v) => (v ? String(v).slice(0, 10) : '—');
 /* ---------------------------- API ---------------------------- */
 const cache = new Map();
 let demoMode = false;
-let demo = null;
+let corpusIndex = null;
+let corpusAsOf = null;
 
-const demoOnly = () =>
-  Object.assign(new Error('Esta parte del corpus necesita tu clave de RapidAPI.'), { demo: true });
+const jsonMemo = new Map();
 
-async function loadDemo() {
-  if (demo) return demo;
-  const res = await fetch('data/demo.json', { cache: 'no-cache' });
-  if (!res.ok) throw new Error('La muestra de datos no está disponible.');
-  demo = await res.json();
-  return demo;
+const getJSON = async (path) => {
+  if (jsonMemo.has(path)) return jsonMemo.get(path);
+  const res = await fetch(`data/${path}`, { cache: 'no-cache' });
+  const value = res.ok ? await res.json() : null;
+  jsonMemo.set(path, value);
+  return value;
+};
+
+const locked = () =>
+  Object.assign(new Error('Ese recurso no está en la copia estática.'), { locked: true });
+
+async function loadCorpus() {
+  if (corpusIndex) return corpusIndex;
+  corpusIndex = await getJSON('index.json');
+  if (!corpusIndex) throw new Error('Los datos del tablero no están disponibles.');
+  corpusAsOf = corpusIndex.as_of;
+  return corpusIndex;
 }
 
-/** Traduce una ruta de la API a la muestra congelada. */
-function demoApi(path) {
-  const d = demo;
+/** Resuelve una ruta de la API contra el corpus estático. */
+async function staticApi(path) {
+  const index = await loadCorpus();
   const [rawPath, query = ''] = path.split('?');
   const q = new URLSearchParams(query);
   const seg = rawPath.replace(/^\/v1\//, '').split('/');
-  const pack = (data, meta = {}) => ({ data, meta: { as_of: d.as_of, demo: true, ...meta } });
+  const pack = (data, meta = {}) => ({ data, meta: { as_of: corpusAsOf, static: true, ...meta } });
   const num = (key, fallback) => Number(q.get(key) ?? fallback);
+  const eventFile = (id) => getJSON(`events/${id}.json`);
 
-  if (rawPath === '/v1/meta') return pack(d.meta);
-  if (rawPath === '/v1/seasons') return pack(d.seasons, { count: d.seasons.length });
-  if (rawPath === '/v1/analytics/consistency') return pack(d.consistency);
-  if (rawPath === '/v1/analytics/order-effect') return pack(d.order_effect);
-  if (rawPath === '/v1/analytics/sponsors') return pack(d.sponsors.slice(0, num('limit', 25)));
-  if (rawPath === '/v1/panels') {
-    if (!d.panels) throw demoOnly();
-    return pack(d.panels);
+  if (rawPath === '/v1/meta') return pack(await getJSON('meta.json'));
+  if (rawPath === '/v1/seasons') return pack(await getJSON('seasons.json'));
+  if (rawPath === '/v1/analytics/consistency') return pack(await getJSON('consistency.json'));
+  if (rawPath === '/v1/analytics/order-effect') return pack(await getJSON('order-effect.json'));
+  if (rawPath === '/v1/analytics/sponsors') {
+    const rows = await getJSON('sponsors.json');
+    return pack(rows.slice(0, num('limit', 100)));
   }
 
   if (rawPath === '/v1/tricks/leaderboard') {
     const minN = num('min_n', 3);
     const obstacle = q.get('obstacle');
-    const rows = d.tricks
+    const rows = (await getJSON('tricks.json'))
       .filter((t) => t.n >= minN && (!obstacle || t.obstacle === obstacle))
       .slice(0, num('limit', 50));
-    if (!rows.length) throw demoOnly();
+    if (!rows.length) throw locked();
     return pack(rows, { count: rows.length });
   }
 
   if (rawPath === '/v1/metrics/rankings') {
     const gender = q.get('gender') === 'women' ? 'women' : 'men';
-    const rows = d.rankings[gender].slice(0, num('limit', 50));
+    const all = await getJSON('rankings.json');
+    const rows = all[gender].slice(0, num('limit', 100));
     return pack(rows, { count: rows.length, gender });
   }
 
   if (rawPath === '/v1/events') {
     const limit = num('limit', 50);
     const offset = num('offset', 0);
-    return pack(d.events.slice(offset, offset + limit), { count: limit, offset });
+    const all = await getJSON('events.json');
+    return pack(all.slice(offset, offset + limit), { count: limit, offset });
   }
 
   if (rawPath === '/v1/athletes') {
     const limit = num('limit', 50);
     const offset = num('offset', 0);
-    const slice = d.athletes
-      .slice(offset, offset + limit)
-      .map((a) => ({ ...a, source_records: null, dob: null }));
-    if (!slice.length) throw demoOnly();
+    const all = await getJSON('athletes.json');
+    const slice = all.slice(offset, offset + limit).map((a) => ({ ...a, source_records: null }));
+    if (!slice.length) throw locked();
     return pack(slice, { count: slice.length, offset });
   }
 
   if (seg[0] === 'athletes') {
-    const profile = d.profiles[decodeURIComponent(seg[1] ?? '')];
-    if (!profile) throw demoOnly();
-    if (seg[2] === 'consistency') return pack(profile.consistency);
-    if (seg[2] === 'attempts') return pack(profile.attempts, { count: profile.attempts.length });
-    return pack(profile.profile);
+    const file = await getJSON(`athletes/${decodeURIComponent(seg[1] ?? '')}.json`);
+    if (!file) throw locked();
+    if (seg[2] === 'consistency') return pack(file.consistency);
+    if (seg[2] === 'attempts') {
+      const limit = num('limit', 50);
+      const offset = num('offset', 0);
+      return pack(file.attempts.slice(offset, offset + limit), {
+        count: Math.min(limit, file.attempts.length),
+        offset,
+      });
+    }
+    return pack(file.profile);
+  }
+
+  if (seg[0] === 'panels') {
+    const file = await getJSON(`panels/${q.get('event_id') ?? ''}.json`);
+    if (!file) throw locked();
+    return pack(file);
   }
 
   if (seg[0] === 'events') {
-    if (decodeURIComponent(seg[1] ?? '') !== d.sample_event) throw demoOnly();
-    if (seg[2] === 'results') {
-      return pack(d.event_detail.results, { count: d.event_detail.results.length });
-    }
-    return pack(d.event_detail.event);
+    const file = await eventFile(decodeURIComponent(seg[1] ?? ''));
+    if (!file) throw locked();
+    if (seg[2] === 'results') return pack(file.results, { count: file.results.length });
+    return pack(file.event);
   }
 
   if (seg[0] === 'contests' && seg[2] === 'rounds') {
-    const contest = d.event_detail.contests[decodeURIComponent(seg[1] ?? '')];
-    if (!contest) throw demoOnly();
+    const contestId = decodeURIComponent(seg[1] ?? '');
+    const eventId = index.contests[contestId];
+    if (!eventId) throw locked();
+    const contest = (await eventFile(eventId))?.contests?.[contestId];
+    if (!contest) throw locked();
     return pack(contest.rounds, { count: contest.rounds.length });
   }
 
   if (seg[0] === 'rounds' && seg[2] === 'results') {
-    const id = decodeURIComponent(seg[1] ?? '');
-    for (const contest of Object.values(d.event_detail.contests)) {
-      if (contest.round_results[id]) return pack(contest.round_results[id], { count: contest.round_results[id].length });
+    const roundId = decodeURIComponent(seg[1] ?? '');
+    const eventId = index.rounds[roundId];
+    if (!eventId) throw locked();
+    const file = await eventFile(eventId);
+    for (const contest of Object.values(file?.contests ?? {})) {
+      if (contest.round_results[roundId]) return pack(contest.round_results[roundId]);
     }
-    throw demoOnly();
+    throw locked();
   }
 
   if (seg[0] === 'results' && seg[2] === 'attempts') {
-    const id = decodeURIComponent(seg[1] ?? '');
-    for (const contest of Object.values(d.event_detail.contests)) {
-      if (contest.attempts[id]) return pack(contest.attempts[id], { count: contest.attempts[id].length });
+    const resultId = decodeURIComponent(seg[1] ?? '');
+    const eventId = index.results[resultId];
+    if (!eventId) throw locked();
+    const file = await eventFile(eventId);
+    for (const contest of Object.values(file?.contests ?? {})) {
+      if (contest.attempts[resultId]) return pack(contest.attempts[resultId]);
     }
-    throw demoOnly();
+    throw locked();
   }
 
-  if (seg[0] === 'attempts' && seg[2] === 'scores') {
-    const scores = d.event_detail.scores[decodeURIComponent(seg[1] ?? '')];
-    if (!scores) throw demoOnly();
-    return pack(scores, { count: scores.length });
-  }
-
-  throw demoOnly();
+  throw locked();
 }
 
 async function api(path, ttl = TTL) {
-  if (!hasKey()) {
-    await loadDemo();
-    return demoApi(path);
-  }
+  if (!hasKey()) return staticApi(path);
 
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < ttl) return hit.data;
@@ -453,16 +477,20 @@ async function viewAtleta(root, id) {
     </section>
   `;
 
+  const attemptById = new Map(rows.map((a) => [a.id, a]));
   $$('tr[data-attempt]', root).forEach((tr) =>
     tr.addEventListener('click', async () => {
       const box = $('#attemptDetail', root);
       box.innerHTML = loading();
       try {
-        const { data } = await api(`/v1/attempts/${encodeURIComponent(tr.dataset.attempt)}/scores`);
+        const attempt = attemptById.get(tr.dataset.attempt);
+        const scores = attempt?.scores?.length
+          ? attempt.scores
+          : (await api(`/v1/attempts/${encodeURIComponent(tr.dataset.attempt)}/scores`)).data;
         box.innerHTML = `<div class="card" style="margin-top:12px;border-color:var(--line)">
-          <div class="card-head"><h3>Notas del intento</h3><span class="hint">${data.length} jueces</span></div>
+          <div class="card-head"><h3>Notas del intento</h3><span class="hint">${scores.length} jueces</span></div>
           <div class="filters" style="margin:0">
-            ${data
+            ${scores
               .map(
                 (s) => `<span class="tag ${s.discarded ? 'bad' : 'good'}">${esc(s.judge)} · ${dec(s.score, 2)}${s.discarded ? ' · descartada' : ''}</span>`,
               )
@@ -812,6 +840,10 @@ const QUERIES = [
 
 const FAQ = [
   [
+    '¿Por qué el tablero es gratis y la API de pago?',
+    'El tablero es la prueba: si el dato te sirve, lo integras con la API en vez de scrapear archivos. La API añade paginación, filtros, sincronización cada 6 horas y una respuesta estable para tu producto.',
+  ],
+  [
     '¿Cuántas llamadas gratis tengo?',
     'Mil por día en el plan gratuito, sin tarjeta. El límite lo aplica RapidAPI y es diario: se reinicia a medianoche UTC.',
   ],
@@ -939,18 +971,19 @@ async function render() {
   root.innerHTML = loading();
   try {
     await route[2](root, rest.join('/') || undefined);
-    $('#dashMeta').textContent = `as of ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+    $('#dashMeta').textContent = hasKey()
+      ? `api · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
+      : `datos al ${date(corpusAsOf)}`;
   } catch (err) {
-    if (err?.demo) {
+    if (err?.locked) {
       root.innerHTML = `<section class="card" style="text-align:center;padding:44px 24px">
         <h3 style="font-size:1.1rem">${esc(err.message)}</h3>
         <p class="muted" style="margin:10px 0 20px;font-size:.86rem">
-          La muestra incluye agregados del corpus completo, un evento navegable y cuatro perfiles.
-          Con tu clave ves los 44 eventos, los 330 atletas y todos los intentos.
+          El tablero sirve el corpus completo desde archivos estáticos. Este recurso no está
+          en la copia publicada; la API lo entrega al instante.
         </p>
-        <button class="btn btn-primary" data-open-key>Cargar mi clave</button>
+        <a class="btn btn-primary" href="${RAPIDAPI_URL}" target="_blank" rel="noopener">Ver la API</a>
       </section>`;
-      $$('[data-open-key]', root).forEach((btn) => btn.addEventListener('click', () => openKeyDialog()));
       return;
     }
     root.innerHTML = errorBox(err.message ?? String(err));
@@ -977,7 +1010,7 @@ function showDash() {
   $('#loginBtn').textContent = demoMode ? 'Cargar clave' : 'Mi clave';
   $('#demoBanner').hidden = !demoMode;
   if (demoMode) {
-    $('#demoDate').textContent = date(demo?.as_of);
+    $('#demoDate').textContent = date(corpusAsOf);
   }
   if (!location.hash || location.hash === '#/') location.hash = '#/resumen';
   render();
@@ -985,7 +1018,7 @@ function showDash() {
 
 async function showDemo() {
   demoMode = true;
-  await loadDemo();
+  await loadCorpus();
   showDash();
 }
 

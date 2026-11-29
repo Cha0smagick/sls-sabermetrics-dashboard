@@ -117,8 +117,10 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px);
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 26px; }
 .section-sub { color: var(--muted); font-size: 0.86rem; }
 
-.queries { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-.query {
+.ticks { margin: 0; padding: 0 0 0 18px; display: grid; gap: 9px; font-size: 0.86rem; color: var(--muted); }
+.ticks li::marker { color: var(--lime); }
+
+.queries { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }.query {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 16px 18px;
 }
