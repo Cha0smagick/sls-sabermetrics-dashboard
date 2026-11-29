@@ -8,6 +8,8 @@ Site: **https://cha0smagick.github.io/sls-sabermetrics-dashboard/**
 
 ## The model
 
+Atomic data is not published here: the dashboard serves aggregates only. Attempt-by-attempt detail (judge scores, per-event and per-athlete JSON) lives behind the API key.
+
 The data is open in the dashboard. What you buy is the API: the same information
 served on demand, paginated, filterable and synced every 6 hours.
 
@@ -29,8 +31,6 @@ Static client and data. No backend, no schema, no keys.
 | `styles.css` | Tokens and components |
 | `app.js` | Client, router and views; reads `data/` |
 | `data/index.json` | Index: competition, round and result → event |
-| `data/events/<id>.json` | Event with rounds, results, attempts and scores |
-| `data/athletes/<id>.json` | Profile, consistency and attempts with tricks |
 | `check.mjs` | Self-check of DOM ids and API routes |
 
 ## The key (optional)
