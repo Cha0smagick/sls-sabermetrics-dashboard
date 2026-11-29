@@ -1,68 +1,68 @@
-# SLS Sabermetrics — tablero
+# SLS Sabermetrics — dashboard
 
-Ventana pública de la API [SLS Sabermetrics](https://rapidapi.com/Cha0smagick/api/sls-sabermetrics):
-datos de Street League Skateboarding intento por intento, con notas de juez,
-trucos por intento, consistencia y ratings.
+Public shop window for the [SLS Sabermetrics API](https://rapidapi.com/Cha0smagick/api/sls-sabermetrics):
+Street League Skateboarding data, attempt by attempt, with judge scores, tricks per
+attempt, consistency and ratings.
 
-Sitio: **https://cha0smagick.github.io/sls-sabermetrics-dashboard/**
+Site: **https://cha0smagick.github.io/sls-sabermetrics-dashboard/**
 
-## El modelo
+## The model
 
-El dato está abierto en el tablero. Lo que se vende es la API: la misma
-información servida al instante, paginada, con filtros y sincronizada cada 6 horas.
+The data is open in the dashboard. What you buy is the API: the same information
+served on demand, paginated, filterable and synced every 6 hours.
 
-| En el tablero | Con la API |
+| In the dashboard | With the API |
 |---|---|
-| Corpus completo en JSON estático | Mismas cifras, servidas por petición |
-| Foto fija de una fecha | Frescura cada 6 horas |
-| Descarga manual del archivo | Paginación, filtros y soporte |
+| Full corpus as static JSON | Same numbers, served per request |
+| A snapshot of one date | Fresh every 6 hours |
+| Manual file download | Pagination, filters and support |
 
-Las transcripciones de video **no** se publican aquí: son el diferencial del producto.
+Video transcripts are **not** published here: they are the product's differentiator.
 
-## Qué hay aquí
+## What is here
 
-Cliente estático y datos. Sin backend, sin esquema, sin claves.
+Static client and data. No backend, no schema, no keys.
 
-| Ruta | Contenido |
+| Path | Content |
 |---|---|
-| `index.html` | Landing, catálogo de endpoints y FAQ |
-| `styles.css` | Tokens y componentes |
-| `app.js` | Cliente, router y vistas; lee `data/` |
-| `data/index.json` | Índice: competencia, ronda y resultado → evento |
-| `data/events/<id>.json` | Evento con rondas, resultados, intentos y notas |
-| `data/athletes/<id>.json` | Perfil, consistencia e intentos con trucos |
-| `check.mjs` | Autochequeo de ids del DOM y rutas de la API |
+| `index.html` | Landing, endpoint catalogue and FAQ |
+| `styles.css` | Tokens and components |
+| `app.js` | Client, router and views; reads `data/` |
+| `data/index.json` | Index: competition, round and result → event |
+| `data/events/<id>.json` | Event with rounds, results, attempts and scores |
+| `data/athletes/<id>.json` | Profile, consistency and attempts with tricks |
+| `check.mjs` | Self-check of DOM ids and API routes |
 
-## La clave (opcional)
+## The key (optional)
 
-Sin clave el tablero funciona con los archivos de `data/`. Si pegas una clave de
-RapidAPI, cambia a datos en vivo: filtros del servidor, corpus recién sincronizado
-y paginación. La clave se valida contra `/v1/meta` y se guarda solo en tu navegador.
+Without a key the dashboard runs on the files in `data/`. If you paste a RapidAPI
+key it switches to live data: server-side filters, freshly synced corpus and
+pagination. The key is validated against `/v1/meta` and stored only in your browser.
 
-## Regenerar los datos
+## Regenerating the data
 
-Desde el repositorio privado de la API:
+From the private API repository:
 
 ```bash
 RAPIDAPI_PROXY_SECRET=... node scripts/export-static.mjs ../sls-dashboard
 ```
 
-Es reanudable: omite lo que ya existe. Con `--fresh` empieza de cero.
+It resumes: existing files are skipped. Use `--fresh` to start over.
 
 ## Local
 
 ```bash
 python -m http.server 8080
 # http://localhost:8080
-# http://localhost:8080/?demo=1  abre el tablero directamente
+# http://localhost:8080/?demo=1  opens the dashboard directly
 ```
 
-## Límites y honestidad
+## Limits and honesty
 
-- 1.000 llamadas al día en la API, plan gratuito.
-- Los resultados, intentos y notas de juez vienen de la fuente oficial.
-- Los nombres de truco son alineación de narración con `confidence 0.30`, no
-  etiquetado oficial. El tablero lo dice en cada vista.
-- Cobertura declarada por `/v1/meta`: 2018–2026 atómico.
+- 1,000 calls per day on the free API plan.
+- Results, attempts and judge scores come from the official source.
+- Trick names are commentary alignment at `confidence 0.30`, not official tagging.
+  The dashboard says so in every view.
+- Coverage declared by `/v1/meta`: 2018–2026 atomic.
 
-No afiliado a Street League Skateboarding.
+Not affiliated with Street League Skateboarding.
