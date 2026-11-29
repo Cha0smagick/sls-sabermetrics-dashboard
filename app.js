@@ -574,7 +574,49 @@ async function viewTricks(root) {
   root.innerHTML = loading();
   const tags = (await getJSON('tags.json')) ?? [];
   if (!tags.length) {
-    root.innerHTML = empty('No tagged tricks yet.');
+    // Sin datos atómicos publicados: se sirve el agregado de la base.
+    const res = await api(`/v1/tricks/leaderboard?min_n=${state.minN}&limit=100`).catch(() => null);
+    const rows = (res?.data ?? [])
+      .filter((t) => !state.obstacle || t.obstacle === state.obstacle)
+      .sort((a, b) => (state.order === 'points' ? (b.avg_points_landed ?? 0) - (a.avg_points_landed ?? 0) : (b.land_rate ?? 0) - (a.land_rate ?? 0)))
+      .slice(0, 100);
+    const obstacles = [...new Set((res?.data ?? []).map((t) => t.obstacle).filter(Boolean))].sort();
+    root.innerHTML = `
+      <div class="filters">
+        <select class="select" id="obstacle">
+          <option value="">All obstacles</option>
+          ${obstacles.map((o) => `<option value="${esc(o)}" ${state.obstacle === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+        </select>
+        <select class="select" id="minN">
+          ${[2, 3, 5, 10].map((n) => `<option value="${n}" ${state.minN === n ? 'selected' : ''}>min ${n} samples</option>`).join('')}
+        </select>
+        <select class="select" id="order">
+          <option value="land_rate" ${state.order === 'land_rate' ? 'selected' : ''}>Sort by land rate</option>
+          <option value="points" ${state.order === 'points' ? 'selected' : ''}>Sort by points</option>
+        </select>
+      </div>
+      <section class="card">
+        <div class="card-head"><h3>${int(rows.length)} tricks</h3><span class="hint">aggregated · ${int(res?.meta?.n ?? rows.length)} rows</span></div>
+        ${
+          rows.length
+            ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Missed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
+              ${rows
+                .map(
+                  (t) => `<tr><td>${esc(t.trick)}</td><td>${chip(t.obstacle)}</td>
+                  <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td><td class="r mono dim">${int(t.missed)}</td>
+                  <td class="r" style="width:24%">${barCell(t.land_rate)}</td><td class="r mono">${dec(t.avg_points_landed)}</td></tr>`,
+                )
+                .join('')}
+              </tbody></table>`
+            : empty('No trick matches the filter.')
+        }
+        <p class="hint" style="margin-top:12px">
+          Public aggregates. Stance, rotation and the attempt-by-attempt detail live in the API.
+        </p>
+      </section>`;
+    $('#obstacle', root).addEventListener('change', (e) => { state.obstacle = e.target.value; render('tricks'); });
+    $('#minN', root).addEventListener('change', (e) => { state.minN = Number(e.target.value); render('tricks'); });
+    $('#order', root).addEventListener('change', (e) => { state.order = e.target.value; render('tricks'); });
     return;
   }
 
