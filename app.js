@@ -19,6 +19,45 @@ const dec = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? '—' : Number
 const pct = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : `${(Number(v) * 100).toFixed(1).replace('.', ',')}%`);
 const date = (v) => (v ? String(v).slice(0, 10) : '—');
 
+/* Etiquetas legibles: el valor crudo sigue siendo el que filtra la API. */
+const OBSTACLE_LABEL = {
+  edge: 'edge (ledge/rail)',
+  flat_or_gap: 'flat / gap',
+  flat: 'flat',
+  gap: 'gap',
+  ledge: 'ledge',
+  rail: 'rail',
+  bank: 'bank',
+  transition: 'transition',
+  manual_pad: 'manual pad',
+  wall: 'wall',
+  unknown: 'unknown',
+};
+const obstacleLabel = (v) => (v ? (OBSTACLE_LABEL[v] ?? v) : '—');
+
+const ISO2 = {
+  USA: 'US', BRA: 'BR', JPN: 'JP', CAN: 'CA', AUS: 'AU', PER: 'PE', ESP: 'ES', ARG: 'AR',
+  NED: 'NL', MEX: 'MX', FRA: 'FR', GBR: 'GB', POL: 'PL', FIN: 'FI', RUS: 'RU', KOR: 'KR',
+  ITA: 'IT', SWE: 'SE', NOR: 'NO', THA: 'TH', CHN: 'CN', POR: 'PT', GER: 'DE', PHI: 'PH',
+  AUT: 'AT', SVK: 'SK', BOL: 'BO', NZL: 'NZ', PUR: 'PR', HUN: 'HU', SUI: 'CH', BEL: 'BE',
+  CHI: 'CL', COL: 'CO', MOR: 'MA', RSA: 'ZA', LIB: 'LB', SEN: 'SN', ISR: 'IL', INA: 'ID',
+  CZE: 'CZ', LAT: 'LV', IRL: 'IE', LTU: 'LT', UKR: 'UA', DEN: 'DK',
+};
+const flag = (code) => {
+  const iso = ISO2[String(code ?? '').toUpperCase()];
+  if (!iso) return '🏳️';
+  return String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+};
+
+const topCounts = (values, limit) => {
+  const map = new Map();
+  for (const v of values) map.set(v, (map.get(v) ?? 0) + 1);
+  return [...map.entries()]
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, limit);
+};
+
 /* ---------------------------- API ---------------------------- */
 const cache = new Map();
 let demoMode = false;
@@ -307,6 +346,7 @@ async function viewResumen(root) {
     api('/v1/analytics/consistency'),
     api(`/v1/tricks/leaderboard?min_n=${state.minN}&limit=10`).catch(() => null),
   ]);
+  const [athletes, allTags] = await Promise.all([getJSON('athletes.json'), getJSON('tags.json')]);
 
   const m = meta.data;
   const byMode = cons.data.by_mode ?? [];
@@ -361,13 +401,28 @@ async function viewResumen(root) {
     .map(
       (t) => `<tr>
         <td>${esc(t.trick)}</td>
-        <td>${chip(t.obstacle)}</td>
+        <td>${chip(obstacleLabel(t.obstacle))}</td>
         <td class="r mono">${int(t.n)}</td>
         <td class="r" style="width:34%">${barCell(t.land_rate)}</td>
         <td class="r mono">${dec(t.avg_points_landed)}</td>
       </tr>`,
     )
     .join('');
+
+  const countryList = topCounts((athletes ?? []).map((a) => a.country).filter(Boolean), 6);
+  const stanceList = topCounts((athletes ?? []).map((a) => a.stance).filter(Boolean), 3);
+  const seasonList = topCounts((allTags ?? []).map((t) => t.season).filter((v) => v != null), 12).sort(
+    (a, b) => Number(a.label) - Number(b.label),
+  );
+  const miniList = (rows, render) =>
+    rows.length
+      ? `<div class="list">${rows
+          .map(
+            (r) => `<div class="list-row"><span class="grow">${render(r)}</span>
+            <span class="mono dim">${int(r.value)}</span></div>`,
+          )
+          .join('')}</div>`
+      : empty('No data.');
 
   root.innerHTML = `
     <div class="kpis">
@@ -398,8 +453,26 @@ async function viewResumen(root) {
     </div>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Tricks with the best land rate</h3><span class="hint">minimum ${state.minN} samples</span></div>
+      <div class="card-head"><h3>Tricks with the best land rate</h3><span class="hint">best tricks · minimum ${state.minN} samples</span></div>
       ${trickRows ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>${trickRows}</tbody></table>` : empty('No tricks with enough samples yet.')}
+    </section>
+
+    <section class="card" style="margin-top:12px">
+      <div class="card-head"><h3>Corpus at a glance</h3><span class="hint">${int(athletes?.length)} athletes · ${int(allTags?.length)} tags</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px">
+        <div>
+          <p class="hint" style="margin-bottom:8px">Top countries</p>
+          ${miniList(countryList, (r) => `${flag(r.label)} ${esc(r.label)}`)}
+        </div>
+        <div>
+          <p class="hint" style="margin-bottom:8px">Stance</p>
+          ${miniList(stanceList, (r) => esc(r.label))}
+        </div>
+        <div>
+          <p class="hint" style="margin-bottom:8px">Trick tags by season</p>
+          ${miniList(seasonList, (r) => esc(r.label))}
+        </div>
+      </div>
     </section>
   `;
 
@@ -506,12 +579,12 @@ async function viewAthlete(root, id) {
       </div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="label">Age</div><div class="value">${p.age ?? '—'}</div><div class="sub">${esc(date(p.dob))}</div></div>
-      <div class="kpi"><div class="label">Country</div><div class="value" style="font-size:1.1rem">${esc(p.country ?? '—')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
-      <div class="kpi"><div class="label">Stance</div><div class="value" style="font-size:1.1rem">${esc(p.stance ?? '—')}</div><div class="sub">${esc(p.sponsor ?? '')}</div></div>
-      <div class="kpi"><div class="label">Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">${int(p.career?.wins)} wins</div></div>
-      <div class="kpi"><div class="label">Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">${int(p.career?.seconds)} seconds · ${int(p.career?.thirds)} thirds</div></div>
-      <div class="kpi"><div class="label">Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.trick_attempts)} best tricks</div></div>
+      <div class="kpi"><div class="label">🎂 Age</div><div class="value">${p.age ?? '—'}</div><div class="sub">${esc(date(p.dob))}</div></div>
+      <div class="kpi"><div class="label">🌍 Country</div><div class="value" style="font-size:1.1rem">${flag(p.country)} ${esc(p.country ?? '—')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
+      <div class="kpi"><div class="label">🛹 Stance</div><div class="value" style="font-size:1.1rem">${esc(p.stance ?? '—')}</div><div class="sub">${esc(p.sponsor ?? '')}</div></div>
+      <div class="kpi"><div class="label">🏁 Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">🥇 ${int(p.career?.wins)} wins</div></div>
+      <div class="kpi"><div class="label">🏆 Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">🥈 ${int(p.career?.seconds)} · 🥉 ${int(p.career?.thirds)}</div></div>
+      <div class="kpi"><div class="label">🎯 Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.trick_attempts)} best tricks</div></div>
     </div>
 
     <div class="grid grid-2">
@@ -603,7 +676,7 @@ async function viewTricks(root) {
       <div class="filters">
         <select class="select" id="obstacle">
           <option value="">All obstacles</option>
-          ${obstacles.map((o) => `<option value="${esc(o)}" ${state.obstacle === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+          ${obstacles.map((o) => `<option value="${esc(o)}" ${state.obstacle === o ? 'selected' : ''}>${esc(obstacleLabel(o))}</option>`).join('')}
         </select>
         <select class="select" id="minN">
           ${[2, 3, 5, 10].map((n) => `<option value="${n}" ${state.minN === n ? 'selected' : ''}>min ${n} samples</option>`).join('')}
@@ -620,7 +693,7 @@ async function viewTricks(root) {
             ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Missed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
               ${rows
                 .map(
-                  (t) => `<tr><td>${esc(t.trick)}</td><td>${chip(t.obstacle)}</td>
+                  (t) => `<tr><td>${esc(t.trick)}</td><td>${chip(obstacleLabel(t.obstacle))}</td>
                   <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td><td class="r mono dim">${int(t.missed)}</td>
                   <td class="r" style="width:24%">${barCell(t.land_rate)}</td><td class="r mono">${dec(t.avg_points_landed)}</td></tr>`,
                 )
@@ -643,7 +716,10 @@ async function viewTricks(root) {
   const stances = [...new Set(tags.map((t) => t.stance).filter(Boolean))].sort();
   const q = (state.query ?? '').toLowerCase();
 
-  const filtered = tags.filter(
+  // El land rate es de best tricks: un truco dentro de un run no se aterriza, se ejecuta.
+  const bestTags = tags.filter((t) => t.mode === 'best_trick');
+
+  const filtered = bestTags.filter(
     (t) =>
       (!state.family || t.family === state.family) &&
       (!state.stance || t.stance === state.stance) &&
@@ -709,7 +785,7 @@ async function viewTricks(root) {
       </select>
       <select class="select" id="obstacle">
         ${option('', state.obstacle, 'All obstacles')}
-        ${obstacles.map((o) => option(o, state.obstacle, o)).join('')}
+        ${obstacles.map((o) => option(o, state.obstacle, obstacleLabel(o))).join('')}
       </select>
       <select class="select" id="minN">
         ${[1, 2, 3, 5, 10].map((n) => option(n, state.minN, `min ${n} samples`)).join('')}
@@ -741,7 +817,7 @@ async function viewTricks(root) {
             .map(
               (t) => `<tr><td>${esc(t.trick)}</td><td>${t.stance ? chip(t.stance) : '<span class="dim">—</span>'}</td>
               <td class="r mono">${t.rotation ? `${t.rotation}°` : ''}${t.direction ? ` ${t.direction}` : (t.rotation ? ' <span class="dim">dir?</span>' : '')}</td>
-              <td>${chip(t.family)}</td><td>${chip(t.obstacle)}</td>
+              <td>${chip(t.family)}</td><td>${chip(obstacleLabel(t.obstacle))}</td>
               <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td>
               <td class="r" style="width:22%">${barCell(t.rate)}</td>
               <td class="r mono">${t.avg == null ? '—' : dec(t.avg)}</td></tr>`,
@@ -750,7 +826,7 @@ async function viewTricks(root) {
         </tbody></table>`
           : empty('No trick matches the filter.')
       }
-      <p class="hint" style="margin-top:12px">Names come from commentary at confidence 0.30. Rotation and stance are only shown when stated. Points are computed on landed attempts.</p>
+      <p class="hint" style="margin-top:12px">Land rate counts best-trick attempts only. <strong>flat / gap</strong> means the commentary did not say whether the trick was on flat ground or over a gap; <strong>edge</strong> groups ledge and rail. Names come from commentary at confidence 0.30; points are computed on landed attempts.</p>
     </section>
   `;
 
@@ -1233,6 +1309,14 @@ async function render(explicitKey) {
     root.innerHTML = errorBox(err.message ?? String(err));
   }
 }
+
+/* Secciones retraibles: click en la cabecera de una tarjeta. */
+document.addEventListener('click', (event) => {
+  const head = event.target.closest('.card > .card-head');
+  if (!head) return;
+  if (event.target.closest('button, a, select, input, option')) return;
+  head.parentElement.classList.toggle('collapsed');
+});
 
 /* ----------------------------- boot ------------------------ */
 function showLanding() {
