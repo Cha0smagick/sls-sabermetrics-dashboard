@@ -334,19 +334,28 @@ async function viewResumen(root) {
     .join('');
 
   const modeRows = byMode
-    .map(
-      (r) => `<tr>
-        <td>${esc(r.mode === 'best_trick' ? 'Best trick' : 'Run')}</td>
+    .map((r) => {
+      const isRun = r.mode !== 'best_trick';
+      return `<tr>
+        <td>${isRun ? 'Run' : 'Best trick'}</td>
         <td class="r mono">${int(r.attempts)}</td>
-        <td class="r mono">${int(r.landed)}</td>
-        <td class="r" style="width:38%">${barCell(r.land_rate)}</td>
-      </tr>`,
-    )
+        <td class="r mono">${isRun ? int(r.clean_runs) : int(r.landed)}</td>
+        <td class="r" style="width:38%">${
+          isRun
+            ? `<span class="mono">${dec(r.median_run_points)}</span> <span class="dim">pts median</span>`
+            : barCell(r.land_rate)
+        }</td>
+      </tr>`;
+    })
     .join('');
 
   const attemptNo = (cons.data.by_mode_attempt_no ?? [])
     .filter((r) => r.mode === 'best_trick')
     .map((r) => ({ label: `#${r.attempt_no}`, value: r.land_rate }));
+
+  const runAttemptNo = (cons.data.by_mode_attempt_no ?? [])
+    .filter((r) => r.mode === 'run')
+    .map((r) => ({ label: `#${r.attempt_no}`, value: r.median_run_points }));
 
   const trickRows = (tricks?.data ?? [])
     .map(
@@ -380,9 +389,11 @@ async function viewResumen(root) {
 
       <section class="card">
         <div class="card-head"><h3>Consistency by format</h3><span class="hint">${int(overall.attempts)} attempts</span></div>
-        <table><thead><tr><th>Format</th><th class="r">Attempts</th><th class="r">Landed</th><th class="r">Rate</th></tr></thead><tbody>${modeRows}</tbody></table>
+        <table><thead><tr><th>Format</th><th class="r">Attempts</th><th class="r">Landed / clean</th><th class="r">Rate / median pts</th></tr></thead><tbody>${modeRows}</tbody></table>
         <div class="card-head" style="margin-top:18px"><h3>Best-trick land rate by attempt number</h3></div>
         ${lineChart(attemptNo, { width: 560, height: 170 })}
+        <div class="card-head" style="margin-top:18px"><h3>Run median points by attempt number</h3></div>
+        ${lineChart(runAttemptNo, { width: 560, height: 170 })}
       </section>
     </div>
 
@@ -506,17 +517,24 @@ async function viewAthlete(root, id) {
     <div class="grid grid-2">
       <section class="card">
         <div class="card-head"><h3>Consistencia</h3><span class="hint">made = official is_valid</span></div>
-        <table><thead><tr><th>Format</th><th class="r">Attempts</th><th class="r">Landed</th><th class="r">Rate</th></tr></thead><tbody>
+        <table><thead><tr><th>Format</th><th class="r">Attempts</th><th class="r">Landed / clean</th><th class="r">Rate / median pts</th></tr></thead><tbody>
           ${(c?.by_mode ?? [])
-            .map(
-              (r) => `<tr><td>${r.key === 'best_trick' ? 'Best trick' : 'Run'}</td>
-              <td class="r mono">${int(r.attempts)}</td><td class="r mono">${int(r.landed)}</td>
-              <td class="r" style="width:40%">${barCell(r.land_rate)}</td></tr>`,
-            )
+            .map((r) => {
+              const isRun = r.key !== 'best_trick';
+              return `<tr><td>${isRun ? 'Run' : 'Best trick'}</td>
+              <td class="r mono">${int(r.attempts)}</td><td class="r mono">${isRun ? int(r.clean_runs) : int(r.landed)}</td>
+              <td class="r" style="width:40%">${
+                isRun
+                  ? `<span class="mono">${dec(r.median_run_points)}</span> <span class="dim">pts median</span>`
+                  : barCell(r.land_rate)
+              }</td></tr>`;
+            })
             .join('')}
         </tbody></table>
-        <div class="card-head" style="margin-top:18px"><h3>By season</h3></div>
+        <div class="card-head" style="margin-top:18px"><h3>Best-trick land rate by season</h3></div>
         ${lineChart((c?.by_season ?? []).slice().reverse().map((r) => ({ label: r.key, value: r.land_rate })), { width: 520, height: 160 })}
+        <div class="card-head" style="margin-top:18px"><h3>Run median points by season</h3></div>
+        ${lineChart((c?.by_season ?? []).slice().reverse().map((r) => ({ label: r.key, value: r.median_run_points })), { width: 520, height: 160 })}
       </section>
 
       <section class="card">
