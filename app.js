@@ -722,7 +722,7 @@ async function viewTricks(root) {
           ${rows
             .map(
               (t) => `<tr><td>${esc(t.trick)}</td><td>${t.stance ? chip(t.stance) : '<span class="dim">—</span>'}</td>
-              <td class="r mono">${t.rotation ? `${t.rotation}°` : ''}${t.direction ? ` ${t.direction}` : ''}</td>
+              <td class="r mono">${t.rotation ? `${t.rotation}°` : ''}${t.direction ? ` ${t.direction}` : (t.rotation ? ' <span class="dim">dir?</span>' : '')}</td>
               <td>${chip(t.family)}</td><td>${chip(t.obstacle)}</td>
               <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td>
               <td class="r" style="width:22%">${barCell(t.rate)}</td>
