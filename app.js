@@ -1291,6 +1291,7 @@ async function render(explicitKey) {
   root.innerHTML = loading();
   try {
     await route[2](root, rest.join('/') || undefined);
+    decorateCards(root);
     $('#dashMeta').textContent = hasKey()
       ? `api · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
       : `data as of ${date(corpusAsOf)}`;
@@ -1317,6 +1318,27 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('button, a, select, input, option')) return;
   head.parentElement.classList.toggle('collapsed');
 });
+
+/** Añade un botón visible de plegar a cada tarjeta. */
+function decorateCards(root = document) {
+  $$('.card > .card-head', root).forEach((head) => {
+    if (head.querySelector('.card-toggle')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'card-toggle';
+    btn.textContent = '▾';
+    btn.setAttribute('aria-expanded', 'true');
+    btn.setAttribute('aria-label', 'Collapse section');
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const card = head.parentElement;
+      const collapsed = card.classList.toggle('collapsed');
+      btn.textContent = collapsed ? '▸' : '▾';
+      btn.setAttribute('aria-expanded', String(!collapsed));
+    });
+    head.appendChild(btn);
+  });
+}
 
 /* ----------------------------- boot ------------------------ */
 function showLanding() {
