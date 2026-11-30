@@ -635,7 +635,7 @@ async function viewTricks(root) {
 
   const groups = new Map();
   for (const t of filtered) {
-    const key = `${t.trick}|${t.stance ?? ''}|${t.rotation ?? ''}|${t.obstacle ?? ''}`;
+    const key = `${t.trick}|${t.stance ?? ''}|${t.rotation ?? ''}|${t.direction ?? ''}|${t.obstacle ?? ''}`;
     const g = groups.get(key) ?? {
       trick: t.trick,
       stance: t.stance,
@@ -718,11 +718,11 @@ async function viewTricks(root) {
       <div class="card-head"><h3>${int(rows.length)} trick variants</h3><span class="hint">name + stance + rotation + obstacle</span></div>
       ${
         rows.length
-          ? `<table><thead><tr><th>Trick</th><th>Stance</th><th class="r">Rotation</th><th>Family</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
+          ? `<table><thead><tr><th>Trick</th><th>Stance</th><th class="r">Rotation / direction</th><th>Family</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
           ${rows
             .map(
               (t) => `<tr><td>${esc(t.trick)}</td><td>${t.stance ? chip(t.stance) : '<span class="dim">—</span>'}</td>
-              <td class="r mono">${t.rotation ? `${t.rotation}°` : '<span class="dim">—</span>'}</td>
+              <td class="r mono">${t.rotation ? `${t.rotation}°` : ''}${t.direction ? ` ${t.direction}` : ''}</td>
               <td>${chip(t.family)}</td><td>${chip(t.obstacle)}</td>
               <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td>
               <td class="r" style="width:22%">${barCell(t.rate)}</td>
