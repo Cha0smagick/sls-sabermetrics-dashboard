@@ -325,7 +325,9 @@ const initials = (name) =>
     .toUpperCase();
 
 function avatar(athlete, big = false) {
-  const photo = photoMap?.[athlete.id];
+  const photo =
+    photoMap?.[athlete.id] ??
+    (athlete.sls?.photo_url ? { url: athlete.sls.photo_url, credit: 'SLS' } : null);
   const cls = `avatar${big ? ' big' : ''}`;
   if (photo?.url) {
     return `<img class="${cls}" src="${esc(photo.url)}" alt="${esc(athlete.full_name)}" loading="lazy" title="${esc(photo.credit ?? '')}">`;
@@ -585,6 +587,7 @@ async function viewAthlete(root, id) {
       <div class="kpi"><div class="label">🏁 Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">🥇 ${int(p.career?.wins)} wins</div></div>
       <div class="kpi"><div class="label">🏆 Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">🥈 ${int(p.career?.seconds)} · 🥉 ${int(p.career?.thirds)}</div></div>
       <div class="kpi"><div class="label">🎯 Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.trick_attempts)} best tricks</div></div>
+      ${p.sls?.rank_street != null ? `<div class="kpi"><div class="label">📈 SLS rank</div><div class="value">${dec(p.sls.rank_street, 1)}</div><div class="sub">street · oficial</div></div>` : ''}
     </div>
 
     <div class="grid grid-2">
@@ -609,6 +612,29 @@ async function viewAthlete(root, id) {
         <div class="card-head" style="margin-top:18px"><h3>Run median points by season</h3></div>
         ${lineChart((c?.by_season ?? []).slice().reverse().map((r) => ({ label: r.key, value: r.median_run_points })), { width: 520, height: 160 })}
       </section>
+
+      ${p.sls ? `<section class="card">
+        <div class="card-head"><h3>SLS official</h3><span class="hint">streetleague.com</span></div>
+        <dl class="kv">
+          <div><dt>Street rank</dt><dd>${dec(p.sls.rank_street, 1)}</dd></div>
+          <div><dt>Events</dt><dd>${int(p.sls.event_stats?.n_events)}</dd></div>
+          <div><dt>Finals</dt><dd>${int(p.sls.event_stats?.n_finals)}</dd></div>
+          <div><dt>Avg run</dt><dd>${dec(p.sls.run_stats?.run_avg_score)}</dd></div>
+          <div><dt>Best-trick avg</dt><dd>${dec(p.sls.run_stats?.best_trick_avg_score)}</dd></div>
+        </dl>
+        ${(p.sls.top_tricks ?? []).length
+          ? `<div class="card-head" style="margin-top:16px"><h3>Top tricks</h3></div>
+          <table><thead><tr><th>Trick</th><th class="r">Landed</th><th class="r">Bailed</th></tr></thead><tbody>
+            ${(p.sls.top_tricks ?? [])
+              .slice(0, 6)
+              .map(
+                (t) => `<tr><td>${esc(t.trick?.name ?? '')}</td>
+                <td class="r mono">${int(t.landed)}</td><td class="r mono dim">${int(t.bailed)}</td></tr>`,
+              )
+              .join('')}
+          </tbody></table>`
+          : ''}
+      </section>` : ''}
 
       <section class="card">
         <div class="card-head"><h3>Wins</h3><span class="hint">${(p.wins ?? []).length}</span></div>
