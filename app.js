@@ -327,7 +327,11 @@ const initials = (name) =>
 function avatar(athlete, big = false) {
   const photo =
     photoMap?.[athlete.id] ??
-    (athlete.sls?.photo_url ? { url: athlete.sls.photo_url, credit: 'SLS' } : null);
+    (athlete.sls?.photo_url
+      ? { url: athlete.sls.photo_url, credit: 'SLS' }
+      : athlete.wiki?.thumbnail_url
+        ? { url: athlete.wiki.thumbnail_url, credit: 'Wikipedia' }
+        : null);
   const cls = `avatar${big ? ' big' : ''}`;
   if (photo?.url) {
     return `<img class="${cls}" src="${esc(photo.url)}" alt="${esc(athlete.full_name)}" loading="lazy" title="${esc(photo.credit ?? '')}">`;
@@ -577,6 +581,7 @@ async function viewAthlete(root, id) {
       <div>
         <h2 style="font-size:1.4rem">${esc(p.full_name)}</h2>
         <p class="muted" style="font-size:.85rem">${esc(p.country ?? '')}${p.stance ? ` · ${esc(p.stance)}` : ''}</p>
+        ${p.wiki?.extract ? `<p class="muted" style="font-size:.82rem;max-width:640px;margin-top:8px">${esc(String(p.wiki.extract).slice(0, 320))}${String(p.wiki.extract).length > 320 ? '…' : ''} <a href="${esc(p.wiki.url)}" target="_blank" rel="noopener">Wikipedia</a></p>` : ''}
         ${photoMap?.[p.id]?.credit ? `<p class="credit">Photo: ${esc(photoMap[p.id].credit)}</p>` : ''}
       </div>
     </div>
