@@ -962,17 +962,20 @@ async function viewEvento(root, id) {
   const skateCard = skate.length
     ? (() => {
         const count = (k) => skate.filter((a) => a.obstacle === k).length;
+        const landed = skate.filter((a) => a.landed === true).length;
+        const missed = skate.filter((a) => a.landed === false).length;
         const air = skate.map((a) => Number(a.air_s)).sort((a, b) => a - b);
         const median = air[Math.floor(air.length / 2)] ?? 0;
         const board = skate.filter((a) => Number(a.board_rise) >= 0.15).length;
         return `<div class="card" style="margin-bottom:14px">
           <div class="card-head"><h3>Attempts measured from video</h3>
           <span class="hint">air phase, not a judge score</span></div>
-          <table><thead><tr><th>attempts</th><th>board seen</th><th>edge</th><th>flat</th><th>unknown</th><th class="r">median air</th></tr></thead>
+          <table><thead><tr><th>attempts</th><th>board seen</th><th>landed</th><th>missed</th><th>edge</th><th>flat</th><th>unknown</th><th class="r">median air</th></tr></thead>
           <tbody><tr><td class="mono">${int(skate.length)}</td><td class="mono">${int(board)}</td>
+          <td class="mono">${int(landed)}</td><td class="mono">${int(missed)}</td>
           <td class="mono">${int(count('edge'))}</td><td class="mono">${int(count('flat'))}</td>
           <td class="mono">${int(count('unknown'))}</td><td class="r mono">${median.toFixed(2)}s</td></tr></tbody></table>
-          <p class="hint" style="margin-top:10px">Obstacle comes from the nearest named trick; unknown means no mention, not "flat".</p>
+          <p class="hint" style="margin-top:10px">Landed = the board came back under the skater within 1.2 s; missed = it did not. Obstacle comes from the nearest named trick; unknown means no mention.</p>
         </div>`;
       })()
     : '';
@@ -1046,12 +1049,29 @@ async function viewEvento(root, id) {
             const out = $(`[data-results-box="${CSS.escape(contestId)}"]`, box);
             out.innerHTML = loading();
             const { data: rs } = await api(`/v1/rounds/${encodeURIComponent(b.dataset.results)}/results`).catch(() => ({ data: [] }));
+            // Intentos de cada skater, con los ceros visibles: son informacion, no ruido.
+            const withAttempts = await Promise.all(
+              rs.slice(0, 40).map(async (r) => ({
+                ...r,
+                attempts: (await api(`/v1/results/${encodeURIComponent(r.id)}/attempts`).catch(() => ({ data: [] }))).data,
+              })),
+            );
+            const scoreCell = (list) =>
+              list.length
+                ? list
+                    .map((a) => {
+                      const v = Number(a.points);
+                      return `<span class="${v > 0 ? '' : 'dim'}">${dec(a.points)}${a.is_valid === false ? '×' : ''}</span>`;
+                    })
+                    .join(' · ')
+                : '—';
             out.innerHTML = rs.length
-              ? `<table style="margin-top:10px"><thead><tr><th>#</th><th>Athlete</th><th class="r">Total</th><th class="r">Start</th><th></th></tr></thead><tbody>
-                  ${rs
+              ? `<table style="margin-top:10px"><thead><tr><th>#</th><th>Athlete</th><th class="r">Total</th><th>Attempts</th><th class="r">Start</th><th></th></tr></thead><tbody>
+                  ${withAttempts
                     .map(
-                      (r) => `<tr><td class="mono">${r.rank ?? 'â€”'}</td><td>${esc(r.full_name)}</td>
-                      <td class="r mono">${dec(r.total)}</td><td class="r mono dim">${r.start_order ?? 'â€”'}</td>
+                      (r) => `<tr><td class="mono">${r.rank ?? '—'}</td><td>${esc(r.full_name)}</td>
+                      <td class="r mono">${dec(r.total)}</td><td class="mono" style="font-size:.92em">${scoreCell(r.attempts)}</td>
+                      <td class="r mono dim">${r.start_order ?? '—'}</td>
                       <td class="r"><button class="btn btn-sm" data-attempts="${esc(r.id)}">Attempts</button></td></tr>`,
                     )
                     .join('')}
