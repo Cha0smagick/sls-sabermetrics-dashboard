@@ -987,9 +987,16 @@ async function viewEvento(root, id) {
             return `<tr><td>${esc(name)}</td><td class="r mono">${int(r.attempts)}</td>
               <td class="r mono">${int(r.landed)}</td><td class="r mono">${int(r.missed)}</td>
               <td class="r mono">${rate == null ? '—' : rate + '%'}</td>
+              <td style="width:90px">${
+                rate == null
+                  ? ''
+                  : `<span style="display:inline-block;height:6px;width:${rate}%;border-radius:3px;background:currentColor;opacity:.45"></span>`
+              }</td>
               <td class="r mono">${int(r.edge)}</td><td class="r mono">${med.toFixed(2)}s</td></tr>`;
           })
           .join('');
+        const skaterHead =
+          '<tr><th>skater</th><th class="r">attempts</th><th class="r">landed</th><th class="r">missed</th><th class="r">land rate</th><th></th><th class="r">edge</th><th class="r">median air</th></tr>';
         return `<div class="card" style="margin-bottom:14px">
           <div class="card-head"><h3>Attempts measured from video</h3>
           <span class="hint">air phase, not a judge score</span></div>
@@ -1000,7 +1007,7 @@ async function viewEvento(root, id) {
           <td class="mono">${int(count('unknown'))}</td><td class="r mono">${median.toFixed(2)}s</td></tr></tbody></table>
           ${
             skaterRows
-              ? `<table style="margin-top:12px"><thead><tr><th>skater</th><th class="r">attempts</th><th class="r">landed</th><th class="r">missed</th><th class="r">land rate</th><th class="r">edge</th><th class="r">median air</th></tr></thead>
+              ? `<table style="margin-top:12px"><thead>${skaterHead}</thead>
                  <tbody>${skaterRows}</tbody></table>`
               : ''
           }
