@@ -967,6 +967,30 @@ async function viewEvento(root, id) {
         const air = skate.map((a) => Number(a.air_s)).sort((a, b) => a - b);
         const median = air[Math.floor(air.length / 2)] ?? 0;
         const board = skate.filter((a) => Number(a.board_rise) >= 0.15).length;
+        // Por skater, con los ceros de informacion: sin dato se dice, no se rellena.
+        const bySkater = new Map();
+        for (const a of skate) {
+          const key = a.skater ?? '—';
+          const row = bySkater.get(key) ?? { attempts: 0, landed: 0, missed: 0, edge: 0, air: [] };
+          row.attempts++;
+          if (a.landed === true) row.landed++;
+          if (a.landed === false) row.missed++;
+          if (a.obstacle === 'edge') row.edge++;
+          row.air.push(Number(a.air_s));
+          bySkater.set(key, row);
+        }
+        const skaterRows = [...bySkater.entries()]
+          .filter(([name]) => name !== '—')
+          .sort((a, b) => b[1].attempts - a[1].attempts)
+          .map(([name, r]) => {
+            const med = [...r.air].sort((x, y) => x - y)[Math.floor(r.air.length / 2)] ?? 0;
+            const rate = r.landed + r.missed ? Math.round((100 * r.landed) / (r.landed + r.missed)) : null;
+            return `<tr><td>${esc(name)}</td><td class="r mono">${int(r.attempts)}</td>
+              <td class="r mono">${int(r.landed)}</td><td class="r mono">${int(r.missed)}</td>
+              <td class="r mono">${rate == null ? '—' : rate + '%'}</td>
+              <td class="r mono">${int(r.edge)}</td><td class="r mono">${med.toFixed(2)}s</td></tr>`;
+          })
+          .join('');
         return `<div class="card" style="margin-bottom:14px">
           <div class="card-head"><h3>Attempts measured from video</h3>
           <span class="hint">air phase, not a judge score</span></div>
@@ -975,7 +999,13 @@ async function viewEvento(root, id) {
           <td class="mono">${int(landed)}</td><td class="mono">${int(missed)}</td>
           <td class="mono">${int(count('edge'))}</td><td class="mono">${int(count('flat'))}</td>
           <td class="mono">${int(count('unknown'))}</td><td class="r mono">${median.toFixed(2)}s</td></tr></tbody></table>
-          <p class="hint" style="margin-top:10px">Landed = the board came back under the skater within 1.2 s; missed = it did not. Obstacle comes from the nearest named trick; unknown means no mention.</p>
+          ${
+            skaterRows
+              ? `<table style="margin-top:12px"><thead><tr><th>skater</th><th class="r">attempts</th><th class="r">landed</th><th class="r">missed</th><th class="r">land rate</th><th class="r">edge</th><th class="r">median air</th></tr></thead>
+                 <tbody>${skaterRows}</tbody></table>`
+              : ''
+          }
+          <p class="hint" style="margin-top:10px">Landed = the board came back under the skater within 1.2 s; missed = it did not. Skater comes from the on-screen lower third, then the scoreboard panel. Obstacle comes from the nearest named trick; unknown means no mention.</p>
         </div>`;
       })()
     : '';
