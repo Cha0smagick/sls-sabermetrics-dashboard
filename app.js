@@ -1,4 +1,4 @@
-/* SLS Sabermetrics — static dashboard for GitHub Pages.
+﻿/* SLS Sabermetrics â€” static dashboard for GitHub Pages.
    No dependencies. The RapidAPI key lives only in localStorage. */
 
 const HOST = 'sls-sabermetrics.p.rapidapi.com';
@@ -14,10 +14,10 @@ const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const nf = new Intl.NumberFormat('es-ES');
-const int = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : nf.format(Number(v)));
-const dec = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(d).replace('.', ','));
-const pct = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : `${(Number(v) * 100).toFixed(1).replace('.', ',')}%`);
-const date = (v) => (v ? String(v).slice(0, 10) : '—');
+const int = (v) => (v == null || Number.isNaN(Number(v)) ? 'â€”' : nf.format(Number(v)));
+const dec = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? 'â€”' : Number(v).toFixed(d).replace('.', ','));
+const pct = (v) => (v == null || Number.isNaN(Number(v)) ? 'â€”' : `${(Number(v) * 100).toFixed(1).replace('.', ',')}%`);
+const date = (v) => (v ? String(v).slice(0, 10) : 'â€”');
 
 /* Etiquetas legibles: el valor crudo sigue siendo el que filtra la API. */
 const OBSTACLE_LABEL = {
@@ -33,7 +33,7 @@ const OBSTACLE_LABEL = {
   wall: 'wall',
   unknown: 'unknown',
 };
-const obstacleLabel = (v) => (v ? (OBSTACLE_LABEL[v] ?? v) : '—');
+const obstacleLabel = (v) => (v ? (OBSTACLE_LABEL[v] ?? v) : 'â€”');
 
 const ISO2 = {
   USA: 'US', BRA: 'BR', JPN: 'JP', CAN: 'CA', AUS: 'AU', PER: 'PE', ESP: 'ES', ARG: 'AR',
@@ -45,7 +45,7 @@ const ISO2 = {
 };
 const flag = (code) => {
   const iso = ISO2[String(code ?? '').toUpperCase()];
-  if (!iso) return '🏳️';
+  if (!iso) return 'ðŸ³ï¸';
   return String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 };
 
@@ -158,6 +158,12 @@ async function staticApi(path) {
     return pack(file);
   }
 
+  if (seg[0] === 'events' && seg[2] === 'skate-attempts') {
+    const file = await getJSON(`skate/${decodeURIComponent(seg[1] ?? '')}.json`);
+    if (!file) throw locked();
+    return pack(file.attempts, { count: file.attempts.length });
+  }
+
   if (seg[0] === 'events') {
     const file = await eventFile(decodeURIComponent(seg[1] ?? ''));
     if (!file) throw locked();
@@ -219,7 +225,7 @@ async function api(path, ttl = TTL) {
   }
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new Error(`${res.status} · ${body.slice(0, 140)}`);
+    throw new Error(`${res.status} Â· ${body.slice(0, 140)}`);
   }
 
   const json = await res.json();
@@ -299,16 +305,16 @@ const trickChips = (tricks) =>
   (tricks ?? [])
     .map((t) => {
       const rotation =
-        t.rotation && !String(t.trick).includes(String(t.rotation)) ? chip(`${t.rotation}°`) : '';
+        t.rotation && !String(t.trick).includes(String(t.rotation)) ? chip(`${t.rotation}Â°`) : '';
       const stance =
         t.stance && t.stance !== 'regular' && !String(t.trick).includes(t.stance)
           ? chip(t.stance)
           : '';
       return chip(t.trick) + rotation + stance + (t.via_gap ? chip('via gap', 'accent') : '');
     })
-    .join(' ') || '<span class="dim">—</span>';
+    .join(' ') || '<span class="dim">â€”</span>';
 
-const loading = () => `<div class="loading">Loading…</div>`;
+const loading = () => `<div class="loading">Loadingâ€¦</div>`;
 
 let photoMap = null;
 async function loadPhotos() {
@@ -373,7 +379,7 @@ async function viewResumen(root) {
         <td class="mono">${i + 1}</td>
         <td><a href="#/athletes/${encodeURIComponent(r.person_id)}">${esc(r.full_name)}</a><div class="meta dim">${esc(r.country ?? '')}</div></td>
         <td class="r mono">${dec(r.value, 3)}</td>
-        <td class="r mono dim">${r.ci_low != null ? `${dec(r.ci_low, 2)}–${dec(r.ci_high, 2)}` : '—'}</td>
+        <td class="r mono dim">${r.ci_low != null ? `${dec(r.ci_low, 2)}â€“${dec(r.ci_high, 2)}` : 'â€”'}</td>
         <td class="r mono dim">${int(r.n)}</td>
       </tr>`,
     )
@@ -459,12 +465,12 @@ async function viewResumen(root) {
     </div>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Tricks with the best land rate</h3><span class="hint">best tricks · minimum ${state.minN} samples</span></div>
+      <div class="card-head"><h3>Tricks with the best land rate</h3><span class="hint">best tricks Â· minimum ${state.minN} samples</span></div>
       ${trickRows ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>${trickRows}</tbody></table>` : empty('No tricks with enough samples yet.')}
     </section>
 
     <section class="card" style="margin-top:12px">
-      <div class="card-head"><h3>Corpus at a glance</h3><span class="hint">${int(athletes?.length)} athletes · ${int(allTags?.length)} tags</span></div>
+      <div class="card-head"><h3>Corpus at a glance</h3><span class="hint">${int(athletes?.length)} athletes Â· ${int(allTags?.length)} tags</span></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px">
         <div>
           <p class="hint" style="margin-bottom:8px">Top countries</p>
@@ -522,7 +528,7 @@ async function viewAthletes(root, id) {
             (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">${avatar(a)}
               <div class="grow">
                 <div class="name">${esc(a.full_name)}</div>
-                <div class="meta">${esc(a.country ?? '')}${a.stance ? ` · ${esc(a.stance)}` : ''}${a.dob ? ` · ${date(a.dob)}` : ''}</div>
+                <div class="meta">${esc(a.country ?? '')}${a.stance ? ` Â· ${esc(a.stance)}` : ''}${a.dob ? ` Â· ${date(a.dob)}` : ''}</div>
               </div>
               <span class="tag">${int(a.source_records)} records</span>
             </a>`,
@@ -540,7 +546,7 @@ async function viewAthletes(root, id) {
         .map(
           (a) => `<a class="list-row" href="#/athletes/${encodeURIComponent(a.id)}">${avatar(a)}
             <div class="grow"><div class="name">${esc(a.full_name)}</div>
-            <div class="meta">${esc(a.country ?? '')}${a.stance ? ` · ${esc(a.stance)}` : ''}</div></div>
+            <div class="meta">${esc(a.country ?? '')}${a.stance ? ` Â· ${esc(a.stance)}` : ''}</div></div>
             <span class="tag">${int(a.source_records)}</span></a>`,
         )
         .join('') || empty('No athlete matches.');
@@ -575,24 +581,24 @@ async function viewAthlete(root, id) {
     .join('');
 
   root.innerHTML = `
-    <p style="margin-bottom:14px"><a class="muted" href="#/athletes">← All athletes</a></p>
+    <p style="margin-bottom:14px"><a class="muted" href="#/athletes">â† All athletes</a></p>
     <div style="display:flex;gap:16px;align-items:center;margin-bottom:18px">
       ${avatar(p, true)}
       <div>
         <h2 style="font-size:1.4rem">${esc(p.full_name)}</h2>
-        <p class="muted" style="font-size:.85rem">${esc(p.country ?? '')}${p.stance ? ` · ${esc(p.stance)}` : ''}</p>
-        ${p.wiki?.extract ? `<p class="muted" style="font-size:.82rem;max-width:640px;margin-top:8px">${esc(String(p.wiki.extract).slice(0, 320))}${String(p.wiki.extract).length > 320 ? '…' : ''} <a href="${esc(p.wiki.url)}" target="_blank" rel="noopener">Wikipedia</a></p>` : ''}
+        <p class="muted" style="font-size:.85rem">${esc(p.country ?? '')}${p.stance ? ` Â· ${esc(p.stance)}` : ''}</p>
+        ${p.wiki?.extract ? `<p class="muted" style="font-size:.82rem;max-width:640px;margin-top:8px">${esc(String(p.wiki.extract).slice(0, 320))}${String(p.wiki.extract).length > 320 ? 'â€¦' : ''} <a href="${esc(p.wiki.url)}" target="_blank" rel="noopener">Wikipedia</a></p>` : ''}
         ${photoMap?.[p.id]?.credit ? `<p class="credit">Photo: ${esc(photoMap[p.id].credit)}</p>` : ''}
       </div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="label">🎂 Age</div><div class="value">${p.age ?? '—'}</div><div class="sub">${esc(date(p.dob))}</div></div>
-      <div class="kpi"><div class="label">🌍 Country</div><div class="value" style="font-size:1.1rem">${flag(p.country)} ${esc(p.country ?? '—')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
-      <div class="kpi"><div class="label">🛹 Stance</div><div class="value" style="font-size:1.1rem">${esc(p.stance ?? '—')}</div><div class="sub">${esc(p.sponsor ?? '')}</div></div>
-      <div class="kpi"><div class="label">🏁 Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">🥇 ${int(p.career?.wins)} wins</div></div>
-      <div class="kpi"><div class="label">🏆 Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">🥈 ${int(p.career?.seconds)} · 🥉 ${int(p.career?.thirds)}</div></div>
-      <div class="kpi"><div class="label">🎯 Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.trick_attempts)} best tricks</div></div>
-      ${p.sls?.rank_street != null ? `<div class="kpi"><div class="label">📈 SLS rank</div><div class="value">${dec(p.sls.rank_street, 1)}</div><div class="sub">street · oficial</div></div>` : ''}
+      <div class="kpi"><div class="label">ðŸŽ‚ Age</div><div class="value">${p.age ?? 'â€”'}</div><div class="sub">${esc(date(p.dob))}</div></div>
+      <div class="kpi"><div class="label">ðŸŒ Country</div><div class="value" style="font-size:1.1rem">${flag(p.country)} ${esc(p.country ?? 'â€”')}</div><div class="sub">${esc(p.hometown ?? '')}</div></div>
+      <div class="kpi"><div class="label">ðŸ›¹ Stance</div><div class="value" style="font-size:1.1rem">${esc(p.stance ?? 'â€”')}</div><div class="sub">${esc(p.sponsor ?? '')}</div></div>
+      <div class="kpi"><div class="label">ðŸ Contests</div><div class="value">${int(p.career?.contests)}</div><div class="sub">ðŸ¥‡ ${int(p.career?.wins)} wins</div></div>
+      <div class="kpi"><div class="label">ðŸ† Podiums</div><div class="value">${int(p.career?.podiums)}</div><div class="sub">ðŸ¥ˆ ${int(p.career?.seconds)} Â· ðŸ¥‰ ${int(p.career?.thirds)}</div></div>
+      <div class="kpi"><div class="label">ðŸŽ¯ Land rate</div><div class="value">${pct(c?.overall?.land_rate)}</div><div class="sub">${int(c?.overall?.landed)} of ${int(c?.overall?.trick_attempts)} best tricks</div></div>
+      ${p.sls?.rank_street != null ? `<div class="kpi"><div class="label">ðŸ“ˆ SLS rank</div><div class="value">${dec(p.sls.rank_street, 1)}</div><div class="sub">street Â· oficial</div></div>` : ''}
     </div>
 
     <div class="grid grid-2">
@@ -647,7 +653,7 @@ async function viewAthlete(root, id) {
           ? `<div class="list">${p.wins
               .map(
                 (w) => `<div class="list-row"><div class="grow"><div class="name">${esc(w.event_name)}</div>
-                  <div class="meta">${esc(w.gender ?? '')} · temporada ${esc(w.season)}</div></div>
+                  <div class="meta">${esc(w.gender ?? '')} Â· temporada ${esc(w.season)}</div></div>
                   <span class="tag accent mono">${dec(w.total)}</span></div>`,
               )
               .join('')}</div>`
@@ -679,7 +685,7 @@ async function viewAthlete(root, id) {
           <div class="filters" style="margin:0">
             ${scores
               .map(
-                (s) => `<span class="tag ${s.discarded ? 'bad' : 'good'}">${esc(s.judge)} · ${dec(s.score, 2)}${s.discarded ? ' · discarded' : ''}</span>`,
+                (s) => `<span class="tag ${s.discarded ? 'bad' : 'good'}">${esc(s.judge)} Â· ${dec(s.score, 2)}${s.discarded ? ' Â· discarded' : ''}</span>`,
               )
               .join('')}
           </div>
@@ -696,7 +702,7 @@ async function viewTricks(root) {
   root.innerHTML = loading();
   const tags = (await getJSON('tags.json')) ?? [];
   if (!tags.length) {
-    // Sin datos atómicos publicados: se sirve el agregado de la base.
+    // Sin datos atÃ³micos publicados: se sirve el agregado de la base.
     const res = await api(`/v1/tricks/leaderboard?min_n=${state.minN}&limit=100`).catch(() => null);
     const rows = (res?.data ?? [])
       .filter((t) => !state.obstacle || t.obstacle === state.obstacle)
@@ -718,7 +724,7 @@ async function viewTricks(root) {
         </select>
       </div>
       <section class="card">
-        <div class="card-head"><h3>${int(rows.length)} tricks</h3><span class="hint">aggregated · ${int(res?.meta?.n ?? rows.length)} rows</span></div>
+        <div class="card-head"><h3>${int(rows.length)} tricks</h3><span class="hint">aggregated Â· ${int(res?.meta?.n ?? rows.length)} rows</span></div>
         ${
           rows.length
             ? `<table><thead><tr><th>Trick</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Missed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
@@ -846,12 +852,12 @@ async function viewTricks(root) {
           ? `<table><thead><tr><th>Trick</th><th>Stance</th><th class="r">Rotation / direction</th><th>Family</th><th>Obstacle</th><th class="r">n</th><th class="r">Landed</th><th class="r">Land rate</th><th class="r">Points</th></tr></thead><tbody>
           ${rows
             .map(
-              (t) => `<tr><td>${esc(t.trick)}</td><td>${t.stance ? chip(t.stance) : '<span class="dim">—</span>'}</td>
-              <td class="r mono">${t.rotation ? `${t.rotation}°` : ''}${t.direction ? ` ${t.direction}` : (t.rotation ? ' <span class="dim">dir?</span>' : '')}</td>
+              (t) => `<tr><td>${esc(t.trick)}</td><td>${t.stance ? chip(t.stance) : '<span class="dim">â€”</span>'}</td>
+              <td class="r mono">${t.rotation ? `${t.rotation}Â°` : ''}${t.direction ? ` ${t.direction}` : (t.rotation ? ' <span class="dim">dir?</span>' : '')}</td>
               <td>${chip(t.family)}</td><td>${chip(obstacleLabel(t.obstacle))}</td>
               <td class="r mono">${int(t.n)}</td><td class="r mono">${int(t.landed)}</td>
               <td class="r" style="width:22%">${barCell(t.rate)}</td>
-              <td class="r mono">${t.avg == null ? '—' : dec(t.avg)}</td></tr>`,
+              <td class="r mono">${t.avg == null ? 'â€”' : dec(t.avg)}</td></tr>`,
             )
             .join('')}
         </tbody></table>`
@@ -908,7 +914,7 @@ async function viewEvents(root, eventId) {
             (e) => `<a class="list-row" href="#/events/${encodeURIComponent(e.id)}">
               <span class="tag mono">${e.season}</span>
               <div class="grow"><div class="name">${esc(e.name)}</div>
-              <div class="meta">${esc(e.city ?? '')}${e.country ? `, ${esc(e.country)}` : ''} · ${esc(date(e.starts_at))}</div></div>
+              <div class="meta">${esc(e.city ?? '')}${e.country ? `, ${esc(e.country)}` : ''} Â· ${esc(date(e.starts_at))}</div></div>
               <span class="tag">${int(e.athletes)} athletes</span>
             </a>`,
           )
@@ -952,6 +958,24 @@ async function viewEvento(root, id) {
   const videos = (await getJSON('videos.json'))?.[e.id] ?? [];
   const contests = e.contests ?? [];
   const rows = results?.data ?? [];
+  const skate = (await api(`/v1/events/${encodeURIComponent(id)}/skate-attempts`).catch(() => null))?.data ?? [];
+  const skateCard = skate.length
+    ? (() => {
+        const count = (k) => skate.filter((a) => a.obstacle === k).length;
+        const air = skate.map((a) => Number(a.air_s)).sort((a, b) => a - b);
+        const median = air[Math.floor(air.length / 2)] ?? 0;
+        const board = skate.filter((a) => Number(a.board_rise) >= 0.15).length;
+        return `<div class="card" style="margin-bottom:14px">
+          <div class="card-head"><h3>Attempts measured from video</h3>
+          <span class="hint">air phase, not a judge score</span></div>
+          <table><thead><tr><th>attempts</th><th>board seen</th><th>edge</th><th>flat</th><th>unknown</th><th class="r">median air</th></tr></thead>
+          <tbody><tr><td class="mono">${int(skate.length)}</td><td class="mono">${int(board)}</td>
+          <td class="mono">${int(count('edge'))}</td><td class="mono">${int(count('flat'))}</td>
+          <td class="mono">${int(count('unknown'))}</td><td class="r mono">${median.toFixed(2)}s</td></tr></tbody></table>
+          <p class="hint" style="margin-top:10px">Obstacle comes from the nearest named trick; unknown means no mention, not "flat".</p>
+        </div>`;
+      })()
+    : '';
 
   const contestBlocks = contests
     .map((c) => {
@@ -959,14 +983,14 @@ async function viewEvento(root, id) {
       return `<details class="card" data-contest="${esc(c.id)}" style="margin-bottom:10px">
         <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline">
           <span><b>${esc(c.name ?? c.id)}</b> ${chip(c.gender ?? '')}</span>
-          <span class="hint">${int(c.rounds)} rounds · ${int(top.length)} listed</span>
+          <span class="hint">${int(c.rounds)} rounds Â· ${int(top.length)} listed</span>
         </summary>
         <div style="margin-top:14px">
           ${top.length
             ? `<table><thead><tr><th>#</th><th>Athlete</th><th class="r">Total</th><th>Round</th></tr></thead><tbody>
                 ${top
                   .map(
-                    (r) => `<tr><td class="mono">${r.rank ?? '—'}</td><td>${esc(r.full_name)}<span class="dim"> · ${esc(r.country ?? '')}</span></td>
+                    (r) => `<tr><td class="mono">${r.rank ?? 'â€”'}</td><td>${esc(r.full_name)}<span class="dim"> Â· ${esc(r.country ?? '')}</span></td>
                     <td class="r mono">${dec(r.total)}</td><td class="dim">${esc(r.round_name ?? '')}</td></tr>`,
                   )
                   .join('')}
@@ -982,20 +1006,21 @@ async function viewEvento(root, id) {
     .join('');
 
   root.innerHTML = `
-    <p style="margin-bottom:14px"><a class="muted" href="#/events">← All events</a></p>
+    <p style="margin-bottom:14px"><a class="muted" href="#/events">â† All events</a></p>
     ${
       videos.length
-        ? `<p style="margin-bottom:14px"><a class="btn btn-sm" href="${esc(videos[0].url)}" target="_blank" rel="noopener">▶ Watch on YouTube</a>
+        ? `<p style="margin-bottom:14px"><a class="btn btn-sm" href="${esc(videos[0].url)}" target="_blank" rel="noopener">â–¶ Watch on YouTube</a>
            <span class="hint" style="margin-left:8px">${esc(videos[0].title ?? '')}</span></p>`
         : ''
     }
     <div class="kpis">
       <div class="kpi"><div class="label">Season</div><div class="value">${e.season}</div><div class="sub">${esc(e.series ?? '')}</div></div>
-      <div class="kpi"><div class="label">Venue</div><div class="value" style="font-size:1.05rem">${esc(e.city ?? '—')}</div><div class="sub">${esc(e.country ?? '')}</div></div>
+      <div class="kpi"><div class="label">Venue</div><div class="value" style="font-size:1.05rem">${esc(e.city ?? 'â€”')}</div><div class="sub">${esc(e.country ?? '')}</div></div>
       <div class="kpi"><div class="label">Athletes</div><div class="value">${int(e.athletes)}</div><div class="sub">${int(contests.length)} competitions</div></div>
       <div class="kpi"><div class="label">Average total</div><div class="value">${dec(e.avg_total)}</div><div class="sub">best ${dec(e.best_total)}</div></div>
       <div class="kpi"><div class="label">Start</div><div class="value" style="font-size:1rem">${esc(date(e.starts_at))}</div><div class="sub">${esc(date(e.ends_at))}</div></div>
     </div>
+    ${skateCard}
     ${contestBlocks || empty('This event has no competitions.')}
   `;
 
@@ -1010,7 +1035,7 @@ async function viewEvento(root, id) {
           ${data
             .map(
               (r) => `<tr><td>${esc(r.name ?? r.id)}</td><td class="r mono">${int(r.results)}</td>
-              <td class="r mono">${int(r.number_of_runs)}</td><td class="r mono">${r.cut ?? '—'}</td>
+              <td class="r mono">${int(r.number_of_runs)}</td><td class="r mono">${r.cut ?? 'â€”'}</td>
               <td class="r"><button class="btn btn-sm" data-results="${esc(r.id)}">Results</button></td></tr>`,
             )
             .join('')}
@@ -1025,8 +1050,8 @@ async function viewEvento(root, id) {
               ? `<table style="margin-top:10px"><thead><tr><th>#</th><th>Athlete</th><th class="r">Total</th><th class="r">Start</th><th></th></tr></thead><tbody>
                   ${rs
                     .map(
-                      (r) => `<tr><td class="mono">${r.rank ?? '—'}</td><td>${esc(r.full_name)}</td>
-                      <td class="r mono">${dec(r.total)}</td><td class="r mono dim">${r.start_order ?? '—'}</td>
+                      (r) => `<tr><td class="mono">${r.rank ?? 'â€”'}</td><td>${esc(r.full_name)}</td>
+                      <td class="r mono">${dec(r.total)}</td><td class="r mono dim">${r.start_order ?? 'â€”'}</td>
                       <td class="r"><button class="btn btn-sm" data-attempts="${esc(r.id)}">Attempts</button></td></tr>`,
                     )
                     .join('')}
@@ -1048,7 +1073,7 @@ async function viewEvento(root, id) {
                             <td>${a.mode === 'best_trick' ? chip('best trick') : chip('run')}</td>
                             <td>${a.is_valid ? chip('landed', 'good') : chip('missed', 'bad')}</td>
                             <td class="r mono">${dec(a.points)}</td>
-                            <td class="mono dim">${(a.scores ?? []).map((s) => `${esc(s.judge)}:${dec(s.score, 1)}${s.discarded ? '×' : ''}`).join(' ') || '—'}</td>
+                            <td class="mono dim">${(a.scores ?? []).map((s) => `${esc(s.judge)}:${dec(s.score, 1)}${s.discarded ? 'Ã—' : ''}`).join(' ') || 'â€”'}</td>
                             <td>${trickChips(a.tricks)}</td>
                           </tr>`,
                         )
@@ -1101,11 +1126,11 @@ async function viewAnalitica(root) {
         <div class="card-head"><h3>Start-order effect</h3><span class="hint">${int(o?.n)} observations</span></div>
         ${o
           ? `<dl class="kv">
-              <div><dt>Corr. order ↔ total</dt><dd>${dec(o.corr_order_total, 3)}</dd></div>
-              <div><dt>Corr. order ↔ rank</dt><dd>${dec(o.corr_order_rank, 3)}</dd></div>
-              <div><dt>Total 1st–3rd</dt><dd>${dec(o.avg_first_three)}</dd></div>
+              <div><dt>Corr. order â†” total</dt><dd>${dec(o.corr_order_total, 3)}</dd></div>
+              <div><dt>Corr. order â†” rank</dt><dd>${dec(o.corr_order_rank, 3)}</dd></div>
+              <div><dt>Total 1stâ€“3rd</dt><dd>${dec(o.avg_first_three)}</dd></div>
               <div><dt>Total rest</dt><dd>${dec(o.avg_rest)}</dd></div>
-              <div><dt>Rank 1st–3rd</dt><dd>${dec(o.rank_first_three)}</dd></div>
+              <div><dt>Rank 1stâ€“3rd</dt><dd>${dec(o.rank_first_three)}</dd></div>
               <div><dt>Rank rest</dt><dd>${dec(o.rank_rest)}</dd></div>
             </dl>
             <p class="hint" style="margin-top:12px">Start order is assigned, not drawn. The first skaters post a better average rank with a lower score: that is seeding, not a causal advantage.</p>`
@@ -1137,7 +1162,7 @@ async function viewAnalitica(root) {
         <div class="card-head"><h3>Judges panel</h3><span class="hint">${esc(eventId ?? '')}</span></div>
         ${judgeRows
           ? `<table><thead><tr><th>Judge</th><th class="r">Severity</th><th class="r">SE</th><th class="r">Ajuste</th><th class="r">n</th></tr></thead><tbody>${judgeRows}</tbody></table>
-             <p class="hint" style="margin-top:12px">J1–J5 are slots, not stable people across events. Do not aggregate across events.</p>`
+             <p class="hint" style="margin-top:12px">J1â€“J5 are slots, not stable people across events. Do not aggregate across events.</p>`
           : empty('No panel for the latest event.')}
       </section>
     </div>
@@ -1153,6 +1178,7 @@ const ENDPOINTS = [
   ['GET', '/v1/events/{id}/results', 'Results by competition and gender'],
   ['GET', '/v1/events/{id}/videos', 'Linked videos with duration and chapters'],
   ['GET', '/v1/events/{id}/video-log', 'Tricks mentioned in the commentary'],
+  ['GET', '/v1/events/{id}/skate-attempts', 'Attempts measured from video: air time, pop, obstacle'],
   ['GET', '/v1/contests/{id}/leaderboard', 'Competition standings'],
   ['GET', '/v1/contests/{id}/rounds', 'Rounds of the competition'],
   ['GET', '/v1/contests/{id}/prizes', 'Prize money'],
@@ -1212,7 +1238,7 @@ const FAQ = [
   ],
   [
     'Why are some events missing?',
-    'Coverage is 2018–2026 in atomic data. 2010–2017 and 2020 are podiums only. <code>/v1/meta</code> declares the exact coverage and the missing fields.',
+    'Coverage is 2018â€“2026 in atomic data. 2010â€“2017 and 2020 are podiums only. <code>/v1/meta</code> declares the exact coverage and the missing fields.',
   ],
   [
     'Can I use the data commercially?',
@@ -1324,7 +1350,7 @@ async function render(explicitKey) {
     await route[2](root, rest.join('/') || undefined);
     decorateCards(root);
     $('#dashMeta').textContent = hasKey()
-      ? `api · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
+      ? `api Â· ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
       : `data as of ${date(corpusAsOf)}`;
   } catch (err) {
     if (err?.locked) {
@@ -1350,21 +1376,21 @@ document.addEventListener('click', (event) => {
   head.parentElement.classList.toggle('collapsed');
 });
 
-/** Añade un botón visible de plegar a cada tarjeta. */
+/** AÃ±ade un botÃ³n visible de plegar a cada tarjeta. */
 function decorateCards(root = document) {
   $$('.card > .card-head', root).forEach((head) => {
     if (head.querySelector('.card-toggle')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'card-toggle';
-    btn.textContent = '▾';
+    btn.textContent = 'â–¾';
     btn.setAttribute('aria-expanded', 'true');
     btn.setAttribute('aria-label', 'Collapse section');
     btn.addEventListener('click', (event) => {
       event.stopPropagation();
       const card = head.parentElement;
       const collapsed = card.classList.toggle('collapsed');
-      btn.textContent = collapsed ? '▸' : '▾';
+      btn.textContent = collapsed ? 'â–¸' : 'â–¾';
       btn.setAttribute('aria-expanded', String(!collapsed));
     });
     head.appendChild(btn);
